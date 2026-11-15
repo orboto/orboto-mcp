@@ -154,6 +154,14 @@ export function statusText(status: string, harness: { text: string } | null | un
   return status === 'idle' ? text : `${status} (${text})`;
 }
 
+const SYSTEM_ACCOUNT_LABELS = { wiki_ingest: 'wiki ingest', git_sync: 'git sync' } as const;
+
+/** ORB-3093 - an account that has no owner by design reads as a platform account with its purpose, never as unassigned. */
+function platformOwner(s: PresenceRow): string | null {
+  if (!s.provisionedByPlatform && !s.systemAccount) return null;
+  const purpose = (s.provisionedByPlatform ? s.purpose?.replace(/\s+/g, ' ').trim() : '') || (s.systemAccount ? SYSTEM_ACCOUNT_LABELS[s.systemAccount] : '');
+  return purpose ? `platform account: ${purpose}` : 'platform account';
+}
 
 function harnessStateView(h: NonNullable<PresenceRow['harnessState']>) {
   return { state: printableLine(h.state, 40), text: printableLine(h.text, 120), subagents: h.subagents, tasks: h.tasks, reportedAt: h.reportedAt };
@@ -161,7 +169,7 @@ function harnessStateView(h: NonNullable<PresenceRow['harnessState']>) {
 
 function presenceRow(s: PresenceRow): AgentPresenceRow {
   const o = s.origin;
-  const owner = s.owner?.name ?? s.owner?.email ?? (s.actsAs ? `acts as ${s.actsAs.name ?? s.actsAs.email}` : null);
+  const owner = s.owner?.name ?? s.owner?.email ?? (s.actsAs ? `acts as ${s.actsAs.name ?? s.actsAs.email}` : platformOwner(s));
   return {
     sessionId: s.sessionId, userEmail: shown(s.userEmail, 320), userFullName: s.userFullName === null ? null : shown(s.userFullName, 200), kind: s.kind,
     owner: owner === null ? null : shown(owner, 330),
@@ -180,7 +188,7 @@ function presenceLine(s: PresenceRow): string {
   const runtime = shown(s.clientInfo.name, AGENT_CLIENT_TEXT_MAX.name) || 'unknown';
   const t = s.workingOnTicket;
   const work = t ? ` · working on [${shown(t.projectKey, 40) || '?'}] ${shown(t.key ?? t.id, 40)} (${shown(t.title, 300)})` : '';
-  const owner = shown(s.owner?.name ?? s.owner?.email ?? (s.actsAs ? `acts as ${s.actsAs.name ?? s.actsAs.email}` : s.kind === 'agent' ? 'unassigned' : 'self'), 330);
+  const owner = shown(s.owner?.name ?? s.owner?.email ?? (s.actsAs ? `acts as ${s.actsAs.name ?? s.actsAs.email}` : s.kind === 'agent' ? platformOwner(s) ?? 'unassigned' : 'self'), 330);
   const declared = s.scope?.projectKeys ?? [];
   const scope = s.scope?.role || declared.length ? `; scope: ${s.scope?.role ?? 'no role'}${declared.length ? ` on ${declared.join(', ')}` : ''}${(s.scope as AgentSessionScope | null | undefined)?.account ? ' (account view)' : ''}` : '';
   const keys = s.projects.map((p) => shown(p.key, 40));

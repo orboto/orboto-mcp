@@ -17,6 +17,7 @@ interface UserRow {
   lastSeenAt?: string | null;
   provisionedByPlatform?: boolean;
   purpose?: string | null;
+  systemAccount?: string;
 }
 
 interface AuditEntry {
@@ -98,6 +99,7 @@ export function makeListUsersHandler(client: OrbotoClient) {
         if (u.isExternal) tags.push('external');
         if (!u.isActive) tags.push('disabled');
         if (u.provisionedByPlatform) tags.push('provisioned by the platform');
+        if (u.systemAccount) tags.push(`orboto system account: ${u.systemAccount}`);
         const purpose = u.provisionedByPlatform && u.purpose ? ` - ${u.purpose}` : '';
         return `- ${u.fullName} <${u.email}>${tags.length ? ` [${tags.join(', ')}]` : ''}${purpose}`;
       }).join('\n');
@@ -116,6 +118,7 @@ export function makeListUsersHandler(client: OrbotoClient) {
           lastSeenAt: u.lastSeenAt ?? null,
           provisionedByPlatform: u.provisionedByPlatform ?? false,
           purpose: u.purpose ?? null,
+          systemAccount: u.systemAccount ?? null,
         })),
       },
     };

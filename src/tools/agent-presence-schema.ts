@@ -11,6 +11,9 @@ const WorkSessionResourceClaimSchema = z.object({
   state: z.enum(['granted', 'waiting']).optional(), requestedAt: z.string().optional(), grantedAt: z.string().optional(),
 });
 
+/** ORB-3093 - mirror of SystemAccountKindSchema in @orboto/shared-schema identity.ts. */
+const SystemAccountKindSchema = z.enum(['wiki_ingest', 'git_sync']);
+
 /** ORB-2209 - one account reference, shared by `actsAs` and `owner`. */
 const AgentAccountRefSchema = z.object({ id: z.guid(), name: z.string().nullable(), email: z.string() });
 
@@ -77,6 +80,12 @@ export const AgentInventoryEntryObjectSchema = z.object({
   isBot: z.boolean(),
   actsAs: AgentAccountRefSchema.nullable(),
   owner: AgentAccountRefSchema.nullable(),
+  /** ORB-3093 - the account the control plane seeded from the instance env block; it has no owner by design. */
+  provisionedByPlatform: z.boolean().optional(),
+  /** ORB-3093 - the purpose line of a platform-provisioned account; null on a redacted row. */
+  purpose: z.string().nullable().optional(),
+  /** ORB-3093 - set on the wiki ingest and git sync accounts orboto creates for itself; they have no owner by design. */
+  systemAccount: SystemAccountKindSchema.optional(),
   autonomyPaused: z.boolean(),
   sessionId: z.guid(),
   status: z.string(),

@@ -81,6 +81,24 @@ describe('orboto_list_users', () => {
     expect(shape.sort.unwrap().options).toEqual([...ADMIN_USERS_SORT_KEYS]);
     expect(shape.order.unwrap().options).toEqual(['asc', 'desc']);
   });
+
+  it('tells the accounts orboto created for itself from an owner-less agent (ORB-3093)', async () => {
+    stub([{
+      json: {
+        items: [
+          { id: 'u1', email: 'wiki-ingest@orboto.local', fullName: 'Wiki Ingest', isActive: true, isExternal: false, isBot: true, createdAt: 'now', systemAccount: 'wiki_ingest' },
+          { id: 'u2', email: 'agent@acme', fullName: 'Agent', isActive: true, isExternal: false, isBot: true, createdAt: 'now' },
+        ],
+        nextCursor: null,
+      },
+    }]);
+    const res = await makeListUsersHandler(client)({});
+    const text = (res.content[0] as { text: string }).text.split('\n');
+    expect(text[0]).toContain('[bot, orboto system account: wiki_ingest]');
+    expect(text[1]).not.toContain('system account');
+    const users = (res.structuredContent as { users: Array<{ email: string; systemAccount: string | null }> }).users;
+    expect(users.map((u) => u.systemAccount)).toEqual(['wiki_ingest', null]);
+  });
 });
 
 describe('orboto_get_audit_log', () => {

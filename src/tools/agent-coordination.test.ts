@@ -188,6 +188,27 @@ describe('orboto_agent_presence', () => {
     expect(statusText('idle', { text: '\ud83d' })).toBe('\ufffd');
   });
 
+  it('ORB-3093: an owner-less platform account reads as a platform account with its purpose, an ordinary owner-less agent as unassigned', async () => {
+    const worker = { ...presenceRows()[1]!, owner: null };
+    const rows = [
+      { ...worker, userEmail: 'machine@x.test', provisionedByPlatform: true, purpose: 'Runs the\nmanaged instance.' },
+      { ...worker, userEmail: 'ingest@x.test', provisionedByPlatform: false, purpose: null, systemAccount: 'wiki_ingest' },
+      { ...worker, userEmail: 'loose@x.test', provisionedByPlatform: false, purpose: null },
+      { ...worker, userEmail: 'redacted@x.test', provisionedByPlatform: true, purpose: null, redacted: true },
+    ];
+    stub([{ json: { sessions: [], inventory: rows } }]);
+    const result = await makeAgentPresenceHandler(client)({});
+    const lines = (result.content[0] as { text: string }).text.split('\n');
+    const lineOf = (email: string) => lines.find((line) => line.includes(`<${email}>`)) ?? '';
+    expect(lineOf('machine@x.test')).toContain('owner: platform account: Runs the managed instance.;');
+    expect(lineOf('ingest@x.test')).toContain('owner: platform account: wiki ingest;');
+    expect(lineOf('redacted@x.test')).toContain('owner: platform account;');
+    expect(lineOf('loose@x.test')).toContain('owner: unassigned;');
+    for (const email of ['machine@x.test', 'ingest@x.test', 'redacted@x.test']) expect(lineOf(email)).not.toContain('unassigned');
+    const sessions = (result.structuredContent as { sessions: Array<{ owner: string | null }> }).sessions;
+    expect(sessions.map((row) => row.owner)).toEqual(['platform account: Runs the managed instance.', 'platform account: wiki ingest', null, 'platform account']);
+  });
+
   it('names the member count instead of listing more than eight projects', async () => {
     const many = Array.from({ length: 99 }, (_, i) => ({ id: '00000000-0000-0000-0000-000000000030', key: `P${i}`, name: `Project ${i}` }));
     stub([{ json: { sessions: [], inventory: [{ ...presenceRows()[1], projects: many }] } }]);
