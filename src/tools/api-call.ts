@@ -39,19 +39,30 @@ const VAULT_PLAINTEXT_PATHS = VAULT_PLAINTEXT_ROUTES.map((route) => new RegExp(`
 
 export const VAULT_PASSTHROUGH_REFUSAL = 'HTTP 403 errors.credential.passthrough_refused - a vault secret never leaves through orboto_api_call, '
   + 'where it would land in a model transcript. Use the credential without seeing it: `orboto ssh --credential KEY` or '
-  + '`orboto credential ssh-agent KEY` for an SSH key, `orboto browser login --credential KEY` for a site login. '
+  + '`orboto credential ssh-agent KEY` for an SSH key, `orboto browser login --credential KEY` for a site login, '
+  + '`orboto credential exec KEY --env NAME -- <command>` for an API key or token (the value goes to the command only, its output is redacted). '
   + 'A person who needs the value reveals it on the credential page.';
 
 function normalisedPath(path: string): string {
-  const segments = path.split('/').map((segment) => segment.replace(/;.*$/, '')).filter((segment) => segment !== '' && segment !== '.');
-  return `/${segments.join('/')}`;
+  const kept: string[] = [];
+  for (const part of path.split('/')) {
+    const segment = part.replace(/;.*$/, '');
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') kept.pop();
+    else kept.push(segment);
+  }
+  return `/${kept.join('/')}`;
 }
 
-/** Every spelling a server could resolve: the raw path and its percent-decoded form, each with empty, `.` and `;` parts dropped. */
+/** Every spelling a server could resolve: the path as a URL parser resolves it (query and fragment dropped, `..` and `%2e%2e` resolved) and as written, each raw and percent-decoded, with empty, `.`, `..` and `;` parts resolved. */
 function pathCandidates(path: string): string[] {
-  let decoded = path;
-  try { decoded = decodeURIComponent(path); } catch { /* keep the raw spelling */ }
-  return [normalisedPath(path), normalisedPath(decoded)];
+  const sent = [path.split(/[?#]/)[0] ?? path];
+  try { sent.push(new URL(`http://orboto.invalid${path}`).pathname); } catch { /* a path the URL parser refuses is never sent */ }
+  return sent.flatMap((candidate) => {
+    let decoded = candidate;
+    try { decoded = decodeURIComponent(candidate); } catch { /* keep the raw spelling */ }
+    return [normalisedPath(candidate), normalisedPath(decoded)];
+  });
 }
 
 export function isVaultPlaintextPath(path: string): boolean {

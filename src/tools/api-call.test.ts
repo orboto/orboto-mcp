@@ -142,6 +142,15 @@ describe('ORB-3068 - orboto_api_call never carries vault plaintext', () => {
     '/credentials/c1/./reveal',
     '/credentials/c1/reveal;x',
     '/%63redentials/c1/reveal',
+    '/credentials/c1/reveal#x',
+    '/credentials/c1/reveal?y=1',
+    '/credentials/c1/reveal?y=1#x',
+    '/credentials/c1/x/../reveal',
+    '/credentials/c1/%2e%2e/c1/reveal',
+    '/credentials/c1/%2E%2E/c1/reveal',
+    '/credentials/c1/%2e%2e%2fc1/reveal',
+    '/credentials/c1\\reveal',
+    '/credentials/c1/re\tveal',
   ];
 
   it('refuses every secret-returning vault route before it reaches the server, naming only ways that never hand over the plaintext', async () => {
@@ -154,8 +163,18 @@ describe('ORB-3068 - orboto_api_call never carries vault plaintext', () => {
       expect(text).not.toContain('orboto credential reveal');
       expect(text).toContain('orboto ssh --credential');
       expect(text).toContain('orboto browser login --credential');
+      expect(text).toContain('orboto credential exec KEY --env NAME');
     }
     expect(calls).toHaveLength(0);
+  });
+
+  it('does not refuse a path that only mentions a vault route in its query, fragment or a resolved segment', async () => {
+    const calls = stub([{
+      json: { status: 200, contentType: 'application/json', body: {}, encoding: 'json', truncated: false, matchedRoute: '/credentials/{id}' },
+    }]);
+    const res = await makeApiCallHandler(client)({ method: 'GET', path: '/credentials/c1?next=/credentials/c1/reveal' });
+    expect(res.isError).toBeUndefined();
+    expect(calls).toHaveLength(1);
   });
 
   it('still proxies the credential metadata', async () => {
