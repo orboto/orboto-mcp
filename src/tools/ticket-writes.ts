@@ -537,17 +537,14 @@ export const closeTicketToolConfig = {
   inputSchema: z.object({
     ticketKey: z.string(),
     comment: z.string().optional().describe('Transition summary.'),
-    keepTimer: z.boolean().optional(),
-    noTime: z.string().optional(),
+    keepTimer: z.boolean().optional(), noTime: z.string().optional(),
     resolution: z.enum(CLOSE_RESOLUTIONS).optional(),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 };
 
 export function makeCloseTicketHandler(client: OrbotoClient) {
-  return async ({ ticketKey, comment, keepTimer, noTime, resolution }: {
-    ticketKey: string; comment?: string; keepTimer?: boolean; noTime?: string; resolution?: CloseResolution;
-  }): Promise<CallToolResult> => {
+  return async ({ ticketKey, comment, keepTimer, noTime, resolution }: { ticketKey: string; comment?: string; keepTimer?: boolean; noTime?: string; resolution?: CloseResolution }): Promise<CallToolResult> => {
     const ticket = await resolveTicketByKey(client, ticketKey);
     const target = await closeTarget(client, ticket.projectId, resolution);
     if (comment) await runDoneGate(client, ticket, { ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime) }, target);
