@@ -94,6 +94,40 @@ describe('withMetrics', () => {
     expect(notFound).not.toBe(server);
   });
 
+  it('ORB-3339 - a close refused by open blockers names each blocker and the tool and the command that drop one', async () => {
+    captureFetch();
+    const hidden = '9b1c3e4a-1111-4222-8333-444455556666';
+    const body = JSON.stringify({
+      error: 'Cannot close - 2 blocker(s) still open: ORB-41 "Fix", an external dependency',
+      errorKey: 'errors.tickets.cannot_close_blockers',
+      errorParams: { count: 2, names: 'ORB-41 "Fix", an external dependency', blockers: [{ id: 't41', ticketKey: 'ORB-41' }, { id: hidden, ticketKey: null }] },
+    });
+    const wrapped = withMetrics(client, 'orboto_close_ticket', undefined, async () => {
+      throw new OrbotoApiError(409, body, 'https://orboto.example/x');
+    });
+    const text = ((await wrapped({})).content[0] as { text: string }).text;
+    expect(text).toContain(`Open blockers: ORB-41, ${hidden} (not visible to you).`);
+    expect(text).toContain('orboto_remove_ticket_dependency');
+    expect(text).toContain('`orboto deps <key> --remove <key|id>`');
+
+    const other = withMetrics(client, 'orboto_close_ticket', undefined, async () => {
+      throw new OrbotoApiError(409, '{"error":"needs time","errorKey":"errors.tickets.done_needs_time"}', 'https://orboto.example/x');
+    });
+    expect(((await other({})).content[0] as { text: string }).text).not.toContain('Open blockers');
+  });
+
+  it('ORB-3339 - the blockers hint names at most five blockers and counts the rest', async () => {
+    captureFetch();
+    const blockers = Array.from({ length: 7 }, (_, i) => ({ id: `t${i}`, ticketKey: `ORB-${i}` }));
+    const body = JSON.stringify({ error: 'Cannot close', errorKey: 'errors.tickets.cannot_close_blockers', errorParams: { count: 7, names: 'x', blockers } });
+    const wrapped = withMetrics(client, 'orboto_close_ticket', undefined, async () => {
+      throw new OrbotoApiError(409, body, 'https://orboto.example/x');
+    });
+    const text = ((await wrapped({})).content[0] as { text: string }).text;
+    expect(text).toContain('Open blockers: ORB-0, ORB-1, ORB-2, ORB-3, ORB-4, and 2 more (orboto_list_ticket_dependencies lists them).');
+    expect(text).not.toContain('ORB-5');
+  });
+
   it('treats result.isError=true as success: false (soft failure)', async () => {
     const calls = captureFetch();
     const wrapped = withMetrics(client, 'orboto_softfail', undefined, async () => ({

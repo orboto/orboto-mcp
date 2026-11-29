@@ -16,6 +16,7 @@ import { envelopeStatus, metricsToolName } from './tail-labels.js';
 import { collectingReceipts, withReceiptLines } from './knowledge-receipts.js';
 import { NOTE_MAX_CHARS, noteTagFor, printableContent, printableParts, resultNote, shownAfterCut, withEscapedNote, type NoteState } from './printable-content.js';
 import { printableText } from './tools/printable-text.js';
+import { blockersHintOfBody } from './tools/shared.js';
 
 /**
  * ORB-1174 - turn an OrbotoApiError into an actionable, agent-visible
@@ -28,6 +29,7 @@ import { printableText } from './tools/printable-text.js';
  */
 function formatApiError(err: OrbotoApiError): string {
   let detail = err.body || '';
+  const blockers = blockersHintOfBody(err.body);
   try {
     const parsed = JSON.parse(err.body) as { error?: string; errorKey?: string };
     if (parsed.error) detail = parsed.error;
@@ -44,7 +46,7 @@ function formatApiError(err: OrbotoApiError): string {
     : err.status >= 500 ? 'orboto server error - transient; retry shortly. If it persists the API may be mid-deploy.'
     : 'Request rejected.';
 
-  return `orboto API error ${err.status}. ${hint}\nDetail: ${detail || '(no message)'}`;
+  return `orboto API error ${err.status}. ${hint}\nDetail: ${detail || '(no message)'}${blockers}`;
 }
 
 /**

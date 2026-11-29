@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
-import { resolveTicketByKey, noTimeBody, runDoneGate, type TicketRow } from './shared.js';
+import { resolveTicketByKey, noTimeBody, runDoneGate, blockersHintOfBody, type TicketRow } from './shared.js';
 
 const STATUS_CATEGORIES = ['todo', 'in_progress', 'in_review', 'done', 'wont_fix'] as const;
 type StatusCategory = (typeof STATUS_CATEGORIES)[number];
@@ -90,6 +90,8 @@ function errMessage(err: unknown): string {
   if (err instanceof OrbotoApiError) {
     if (err.status === 403) return 'Forbidden - caller lacks permission on this ticket.';
     if (err.status === 404) return 'Not found.';
+    const blockers = blockersHintOfBody(err.body);
+    if (blockers) return `HTTP ${err.status}: ${((JSON.parse(err.body) as { error?: string }).error ?? 'blocked').slice(0, 400)}${blockers}`;
     return `HTTP ${err.status}: ${err.body || '(empty body)'}`;
   }
   if (err instanceof Error) return err.message;

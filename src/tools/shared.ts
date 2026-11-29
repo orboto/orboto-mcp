@@ -73,6 +73,31 @@ export function noTimeBody(noTime: string | undefined): { noTimeReason?: string 
   return reason ? { noTimeReason: reason } : {};
 }
 
+/** ORB-3339 - at most this many open blockers are named in an error text; the rest are counted. */
+export const BLOCKERS_HINT_MAX = 5;
+
+/** ORB-3339 - the way out of a close refused by open blockers, from `errorParams.blockers`, never from the localized names. */
+export function blockersHint(raw: unknown): string {
+  if (!Array.isArray(raw)) return '';
+  const refs = raw.flatMap((b: { id?: unknown; ticketKey?: unknown }) => {
+    if (typeof b?.id !== 'string') return [];
+    return [typeof b.ticketKey === 'string' && b.ticketKey ? b.ticketKey : `${b.id} (not visible to you)`];
+  });
+  if (refs.length === 0) return '';
+  const more = refs.length > BLOCKERS_HINT_MAX ? `, and ${refs.length - BLOCKERS_HINT_MAX} more (orboto_list_ticket_dependencies lists them)` : '';
+  return `\nOpen blockers: ${refs.slice(0, BLOCKERS_HINT_MAX).join(', ')}${more}. Close them first, or drop a dependency with orboto_remove_ticket_dependency (full toolset; ticketKey, dependsOnKey) or the CLI \`orboto deps <key> --remove <key|id>\`, which also takes the id of a blocker you cannot read.`;
+}
+
+/** ORB-3339 - the blockers hint of a 409 `errors.tickets.cannot_close_blockers` body, '' for every other body. */
+export function blockersHintOfBody(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as { errorKey?: string; errorParams?: { blockers?: unknown } };
+    return parsed.errorKey === 'errors.tickets.cannot_close_blockers' ? blockersHint(parsed.errorParams?.blockers) : '';
+  } catch {
+    return '';
+  }
+}
+
 /** ORB-3101 - reads the agent close gate before the closing comment is posted, so a refused close posts nothing; the gate writes nothing, the close that follows books the timer. */
 export async function runDoneGate(
   client: OrbotoClient,

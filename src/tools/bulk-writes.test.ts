@@ -37,7 +37,7 @@ function stub(responses: Array<{ ok?: boolean; status?: number; json?: unknown }
       status: r.status ?? 200,
       statusText: 'OK',
       json: async () => ('json' in r ? r.json : {}),
-      text: async () => '',
+      text: async () => ('json' in r ? JSON.stringify(r.json) : ''),
     } as unknown as Response;
   });
   return calls;
@@ -234,6 +234,20 @@ describe('orboto_bulk_close_tickets', () => {
     const patches = calls.filter((c) => c.method === 'PATCH');
     expect(patches[0].body).toEqual({ status: 'DONE', keepTimer: true });
     expect(patches[1].body).toEqual({ status: 'DONE' });
+  });
+
+  it('ORB-3339 - a close refused by open blockers names them and the way to drop one, on bulk close and bulk move', async () => {
+    const refusal = { ok: false, status: 409, json: { error: 'Cannot close - 1 blocker(s) still open: ACME-9 "Fix"', errorKey: 'errors.tickets.cannot_close_blockers', errorParams: { count: 1, names: 'ACME-9 "Fix"', blockers: [{ id: 't9', ticketKey: 'ACME-9' }] } } };
+    stub([...resolveOK(1), refusal, ...resolveOK(1), refusal]);
+    const closed = await makeBulkCloseTicketsHandler(client)({ ticketKeys: ['ACME-1'] });
+    const moved = await makeBulkMoveTicketsHandler(client)({ ticketKeys: ['ACME-1'], statusCategory: 'wont_fix' });
+    for (const res of [closed, moved]) {
+      const text = (res.content[0] as { text: string }).text;
+      expect(text).toContain('ACME-1: HTTP 409: Cannot close - 1 blocker(s) still open: ACME-9 "Fix"');
+      expect(text).toContain('Open blockers: ACME-9.');
+      expect(text).toContain('orboto_remove_ticket_dependency');
+      expect(text).not.toContain('errorParams');
+    }
   });
 
   it('without comment, only PATCHes status=DONE', async () => {
