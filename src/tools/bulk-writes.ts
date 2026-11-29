@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
-import { resolveTicketByKey, noTimeBody, runDoneGate, blockersHintOfBody, type TicketRow } from './shared.js';
+import { resolveTicketByKey, noTimeBody, runDoneGate, blockersHintOfBody, closeTarget, CLOSE_RESOLUTIONS, type CloseResolution, type CloseTarget, type TicketRow } from './shared.js';
 
 const STATUS_CATEGORIES = ['todo', 'in_progress', 'in_review', 'done', 'wont_fix'] as const;
 type StatusCategory = (typeof STATUS_CATEGORIES)[number];
@@ -24,7 +24,7 @@ interface MemberRow { userId: string; user: { email: string } }
 const TICKET_KEY_ARRAY = z.array(z.string().min(3)).min(1).max(200).optional();
 /** ORB-2054 - the target set can be an OQL query instead of a key list. */
 const QUERY_SOURCE = z.string().min(1).max(8000).optional()
-  .describe('OQL instead of ticketKeys, max 200.');
+  .describe('OQL instead of keys, max 200.');
 const QUERY_PROJECT = z.string().optional()
   .describe('For `query`.');
 /** Matches per call the MCP loop will process; above that the server-side bulk route is the right tool. */
@@ -205,35 +205,39 @@ export function makeBulkMoveTicketsHandler(client: OrbotoClient) {
 export const bulkCloseTicketsToolConfig = {
   title: 'Close many tickets',
   description:
-    'Close every matching ticket, optionally with a shared `comment`. Mirrors `orboto.mjs bulk-close`. The close gate runs before the comment, so a refused close posts none. Each close stops your own timer and work sessions on the ticket (ORB-2687); `keepTimer` keeps them. An agent account closes only with booked time or `noTime`, the reason there is none (ORB-3101).',
+    'Close every matching ticket, optionally with a shared `comment`; `resolution` done (default), wont_fix or duplicate as on `orboto_close_ticket` (ORB-3340). Mirrors `orboto.mjs bulk-close`. The close gate runs before the comment, so a refused close posts none. Each close stops your own timer and work sessions on the ticket (ORB-2687); `keepTimer` keeps them. An agent account closes only with booked time or `noTime`, the reason there is none (ORB-3101).',
   inputSchema: z.object({
     ticketKeys: TICKET_KEY_ARRAY,
     query: QUERY_SOURCE,
     projectKey: QUERY_PROJECT,
-    comment: z.string().min(1).optional().describe('Shared closing comment, posted first.'),
+    comment: z.string().optional(),
     keepTimer: z.boolean().optional(),
     noTime: z.string().optional(),
+    resolution: z.enum(CLOSE_RESOLUTIONS).optional(),
     dryRun: z.boolean().optional(),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
 };
 
 export function makeBulkCloseTicketsHandler(client: OrbotoClient) {
-  return async ({ ticketKeys, query, projectKey, comment, keepTimer, noTime, dryRun }: {
+  return async ({ ticketKeys, query, projectKey, comment, keepTimer, noTime, resolution, dryRun }: {
     ticketKeys?: string[];
     query?: string;
-    projectKey?: string; comment?: string; keepTimer?: boolean; noTime?: string; dryRun?: boolean;
+    projectKey?: string; comment?: string; keepTimer?: boolean; noTime?: string; resolution?: CloseResolution; dryRun?: boolean;
   }): Promise<CallToolResult> => {
     const outcome = emptyOutcome(dryRun === true);
     const resolved = await resolveBatch(client, await targetKeys(client, { ticketKeys, query, projectKey }), outcome);
+    const targets = new Map<string, Promise<CloseTarget>>();
     for (const [k, t] of resolved) {
       if (dryRun) { outcome.skipped.push(k); continue; }
       try {
+        if (!targets.has(t.projectId)) targets.set(t.projectId, closeTarget(client, t.projectId, resolution));
+        const target = await targets.get(t.projectId)!;
         if (comment) {
-          await runDoneGate(client, t, { ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime) });
+          await runDoneGate(client, t, { ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime) }, target);
           await client.post(`/tickets/${t.id}/comments`, { content: comment });
         }
-        await client.patch(`/projects/${t.projectId}/tickets/${t.id}`, { status: 'DONE', ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime) });
+        await client.patch(`/projects/${t.projectId}/tickets/${t.id}`, { ...target, ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime) });
         outcome.successful.push(k);
       } catch (err) {
         outcome.failed.push({ ticketKey: k, error: errMessage(err) });

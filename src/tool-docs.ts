@@ -166,6 +166,9 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
     'A project\'s RACI matrix.',
   orboto_bulk_close_tickets:
     'Close every matching ticket.',
+  /** ORB-3340 - the close names its resolutions; this summary, the bulk texts and the dropped min bounds pay for `resolution` on both close tools. */
+  orboto_close_ticket:
+    'Close as done, wont_fix or duplicate.',
   orboto_remove_cross_project_link:
     'DESTRUCTIVE - drops a cross-project link between two tickets.',
   orboto_archive_project:

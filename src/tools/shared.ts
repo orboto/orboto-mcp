@@ -103,8 +103,26 @@ export async function runDoneGate(
   client: OrbotoClient,
   ticket: { id: string; projectId: string },
   body: { keepTimer?: boolean; noTimeReason?: string },
+  target: CloseTarget = { status: 'DONE' },
 ): Promise<void> {
-  await client.patch(`/projects/${ticket.projectId}/tickets/${ticket.id}`, { status: 'DONE', doneGateOnly: true, ...body });
+  await client.patch(`/projects/${ticket.projectId}/tickets/${ticket.id}`, { ...target, doneGateOnly: true, ...body });
+}
+
+export const CLOSE_RESOLUTIONS = ['done', 'wont_fix', 'duplicate'] as const;
+export type CloseResolution = typeof CLOSE_RESOLUTIONS[number];
+export type CloseTarget = { status: 'DONE' } | { statusId: string };
+
+/** ORB-3340 - the status a close with this resolution moves to: done as before, wont_fix the first wont_fix status, duplicate the wont_fix status named Duplicate, else the first. */
+export async function closeTarget(client: OrbotoClient, projectId: string, resolution: CloseResolution | undefined): Promise<CloseTarget> {
+  if (!resolution || resolution === 'done') return { status: 'DONE' };
+  const statuses = await client.get<Array<{ id: string; name: string; category: string }>>(`/projects/${projectId}/ticket-statuses`);
+  const wontFix = statuses.filter((s) => s.category === 'wont_fix');
+  const pick = (resolution === 'duplicate' ? wontFix.find((s) => s.name.trim().toLowerCase() === 'duplicate') : undefined) ?? wontFix[0];
+  if (!pick) {
+    const has = statuses.map((s) => `"${s.name}" (${s.category})`).join(', ') || 'no statuses';
+    throw new Error(`The project has no wont_fix status, so resolution ${resolution} has no target - it has ${has}.`);
+  }
+  return { statusId: pick.id };
 }
 
 export type ReplacedRevision = { docId: string; revisionId: string; restoreCommand: string };

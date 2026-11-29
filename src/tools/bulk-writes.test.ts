@@ -236,6 +236,30 @@ describe('orboto_bulk_close_tickets', () => {
     expect(patches[1].body).toEqual({ status: 'DONE' });
   });
 
+  it('ORB-3340 - a resolution reads the statuses once per project and closes every ticket into that status', async () => {
+    const calls = stub([
+      ...resolveOK(1),
+      ...resolveOK(2),
+      { json: [{ id: 's-done', name: 'Done', category: 'done' }, { id: 's-wont', name: "Won't Fix", category: 'wont_fix' }, { id: 's-dup', name: 'Duplicate', category: 'wont_fix' }] },
+      { json: { ...ticket(1), status: 'WONT_FIX' } },
+      { json: { ...ticket(2), status: 'WONT_FIX' } },
+    ]);
+    const res = await makeBulkCloseTicketsHandler(client)({ ticketKeys: ['ACME-1', 'ACME-2'], resolution: 'duplicate' });
+    expect(calls.filter((c) => c.url.includes('/ticket-statuses'))).toHaveLength(1);
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ statusId: 's-dup' }, { statusId: 's-dup' }]);
+    expect((res.structuredContent as { successful: string[] }).successful).toEqual(['ACME-1', 'ACME-2']);
+  });
+
+  it('ORB-3340 - a project without a wont_fix status fails each of its tickets and writes nothing', async () => {
+    const calls = stub([
+      ...resolveOK(1),
+      { json: [{ id: 's-done', name: 'Done', category: 'done' }] },
+    ]);
+    const res = await makeBulkCloseTicketsHandler(client)({ ticketKeys: ['ACME-1'], resolution: 'wont_fix', comment: 'gone' });
+    expect(calls.some((c) => c.method !== 'GET')).toBe(false);
+    expect(JSON.stringify(res.structuredContent)).toContain('no wont_fix status');
+  });
+
   it('ORB-3339 - a close refused by open blockers names them and the way to drop one, on bulk close and bulk move', async () => {
     const refusal = { ok: false, status: 409, json: { error: 'Cannot close - 1 blocker(s) still open: ACME-9 "Fix"', errorKey: 'errors.tickets.cannot_close_blockers', errorParams: { count: 1, names: 'ACME-9 "Fix"', blockers: [{ id: 't9', ticketKey: 'ACME-9' }] } } };
     stub([...resolveOK(1), refusal, ...resolveOK(1), refusal]);

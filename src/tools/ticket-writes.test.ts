@@ -132,6 +132,55 @@ describe('orboto_move_ticket and orboto_close_ticket noTime (ORB-3101)', () => {
   });
 });
 
+describe('orboto_close_ticket resolution (ORB-3340)', () => {
+  const STATUSES = [
+    { id: 's-todo', name: 'To Do', category: 'todo' },
+    { id: 's-done', name: 'Done', category: 'done' },
+    { id: 's-wont', name: "Won't Fix", category: 'wont_fix' },
+    { id: 's-dup', name: 'duplicate', category: 'wont_fix' },
+  ];
+
+  it('done is the default and sends the done category as before, without reading the statuses', async () => {
+    const calls = stub([{ json: PROJ }, { json: TICKET }, { json: { ...TICKET, status: 'DONE' } }]);
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'done' });
+    expect(calls.map((c) => c.method)).toEqual(['GET', 'GET', 'PATCH']);
+    expect(calls[2].body).toEqual({ status: 'DONE' });
+  });
+
+  it('wont_fix moves to the first wont_fix status', async () => {
+    const calls = stub([{ json: PROJ }, { json: TICKET }, { json: STATUSES }, { json: { ...TICKET, status: 'WONT_FIX' } }]);
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'wont_fix' });
+    expect(calls[2].url).toContain('/projects/p1/ticket-statuses');
+    expect(calls[3].body).toEqual({ statusId: 's-wont' });
+  });
+
+  it('duplicate moves to the wont_fix status named Duplicate, any case, and runs the gate with it before the comment', async () => {
+    const calls = stub([
+      { json: PROJ }, { json: TICKET }, { json: STATUSES },
+      { json: TICKET },
+      { json: { id: 'c1', content: 'dup', isInternal: false, createdAt: 'now' } },
+      { json: { ...TICKET, status: 'WONT_FIX' } },
+    ]);
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'duplicate', comment: 'Duplicate of ACME-2' });
+    expect(calls[3].body).toEqual({ statusId: 's-dup', doneGateOnly: true });
+    expect(calls[4].body).toEqual({ content: 'Duplicate of ACME-2' });
+    expect(calls[5].body).toEqual({ statusId: 's-dup' });
+  });
+
+  it('duplicate falls back to the first wont_fix status when none is named Duplicate', async () => {
+    const calls = stub([{ json: PROJ }, { json: TICKET }, { json: STATUSES.slice(0, 3) }, { json: { ...TICKET, status: 'WONT_FIX' } }]);
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'duplicate' });
+    expect(calls[3].body).toEqual({ statusId: 's-wont' });
+  });
+
+  it('a project without a wont_fix status is refused with its categories and nothing is written', async () => {
+    const calls = stub([{ json: PROJ }, { json: TICKET }, { json: STATUSES.slice(0, 2) }]);
+    await expect(makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'wont_fix', comment: 'gone' }))
+      .rejects.toThrow('The project has no wont_fix status, so resolution wont_fix has no target - it has "To Do" (todo), "Done" (done).');
+    expect(calls.some((c) => c.method !== 'GET')).toBe(false);
+  });
+});
+
 describe('orboto_create_ticket', () => {
   it('creates with body fields, no extra calls when no labels/assignees', async () => {
     const calls = stub([

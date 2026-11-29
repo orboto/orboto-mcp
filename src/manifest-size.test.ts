@@ -275,6 +275,15 @@ afterEach(() => { vi.restoreAllMocks(); });
  * stdio build, 35 chars free; curated = 37,323. The `cursor` parameter of
  * `orboto_own_agents` (its list is a cursor page) costs 27: full = 169,352
  * over HTTP and 169,392 on the stdio build, 8 chars free; curated unchanged.
+ * ORB-3340 gave `orboto_close_ticket` and `orboto_bulk_close_tickets` the
+ * `resolution` enum (done, wont_fix, duplicate; +70 each) inside the
+ * ceiling: the close got a wire summary naming the three, its ticketKey and
+ * both comments lost their min bounds (the handlers send no empty comment,
+ * a malformed key is refused before a request), the bulk comment lost its
+ * text (the full description says it is shared and posted first) and the
+ * shared OQL source text of the six bulk tools shrank, each full text kept:
+ * full = 169,337 over HTTP and 169,377 on the stdio build, 23 chars free;
+ * curated = 37,342.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

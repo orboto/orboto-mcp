@@ -373,10 +373,17 @@
       "dryRun",
       "projectKey",
       "query",
+      "resolution",
       "ticketKeys"
     ],
     "required": [],
-    "enums": {}
+    "enums": {
+      "resolution": [
+        "done",
+        "duplicate",
+        "wont_fix"
+      ]
+    }
   },
   "orboto_bulk_comment_tickets": {
     "params": [
@@ -572,12 +579,19 @@
   "orboto_close_ticket": {
     "params": [
       "comment",
+      "resolution",
       "ticketKey"
     ],
     "required": [
       "ticketKey"
     ],
-    "enums": {}
+    "enums": {
+      "resolution": [
+        "done",
+        "duplicate",
+        "wont_fix"
+      ]
+    }
   },
   "orboto_comment": {
     "params": [
