@@ -58,7 +58,7 @@ export function makeListApprovalsHandler(client: OrbotoClient) {
 export const approvalDecideToolConfig = {
   title: 'Decide a sign-off',
   description:
-    'Approve or reject a pending sign-off request. You must be an eligible approver (a policy role, a named user, or a RACI role on the ticket) - otherwise the API returns 403. A single reject resolves the request; enough approvals unblock the transition (the requester then re-applies the status move). If the ticket has several pending requests, pass `requestId`.',
+    'Approve or reject a pending sign-off request. You must be an eligible approver (a policy role, a named user, or a RACI role on the ticket) - otherwise the API returns 403; while the policy lost an approver or has no step it returns 409 approver_removed (nobody can approve until it changes). A single reject resolves the request; enough approvals unblock the transition (the requester then re-applies the status move). If the ticket has several pending requests, pass `requestId`.',
   inputSchema: z.object({
     ticketKey: z.string().min(3),
     decision: z.enum(['approve', 'reject']),
