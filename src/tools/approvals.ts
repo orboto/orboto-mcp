@@ -24,11 +24,12 @@ interface ApprovalRequestSummary {
   rejectCount: number;
   requestedBy: string | null;
   canApprove?: boolean;
-  votes: Array<{ voterId: string; decision: string; comment: string | null }>;
+  approverRemoved?: boolean;
+  votes: Array<{ voterId: string | null; voterRemoved?: boolean; decision: string; comment: string | null }>;
 }
 
 function fmt(r: ApprovalRequestSummary): string {
-  return `  ${r.id} → "${r.toStatusName}" [${r.status}] ${r.approveCount}/${r.requiredApprovals} approvals (${r.policyName})${r.canApprove ? ' - you can vote' : ''}`;
+  return `  ${r.id} → "${r.toStatusName}" [${r.status}] ${r.approveCount}/${r.requiredApprovals} approvals (${r.policyName})${r.canApprove ? ' - you can vote' : ''}${r.approverRemoved ? ' - blocked: an approver of the policy was removed or it has none left, someone who manages approvals must replace, delete or add a step' : ''}`;
 }
 
 export const listApprovalsToolConfig = {
