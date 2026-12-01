@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { OrbotoClient } from '../orboto-client.js';
+import type { DecisionAnswer } from './comment-response.js';
 
 export const feedbackReplyToolConfig = {
   title: 'Reply to feedback',
@@ -23,9 +24,10 @@ export interface FeedbackReplyArgs {
 
 export function makeFeedbackReplyHandler(client: OrbotoClient) {
   return async (args: FeedbackReplyArgs): Promise<CallToolResult> => {
-    const res = await client.post<{ commentId: string; repliedAt: string }>(`/tickets/${encodeURIComponent(args.ticketKey)}/feedback-reply`, { content: args.content });
+    const res = await client.post<{ commentId: string; repliedAt: string; decisionAnswer?: DecisionAnswer }>(`/tickets/${encodeURIComponent(args.ticketKey)}/feedback-reply`, { content: args.content });
+    const line = `Reply posted on ${args.ticketKey} (comment ${res.commentId}, ${res.repliedAt}).`;
     return {
-      content: [{ type: 'text', text: `Reply posted on ${args.ticketKey} (comment ${res.commentId}, ${res.repliedAt}).` }],
+      content: [{ type: 'text', text: res.decisionAnswer?.message ? `${line}\n${res.decisionAnswer.message}` : line }],
       structuredContent: res,
     };
   };

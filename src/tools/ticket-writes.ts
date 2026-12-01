@@ -12,6 +12,7 @@ import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
 import { resolveProjectByKey, resolveTicketByKey, resolveByName, type TicketRow } from './shared.js';
 import { resolveMilestoneByNameOrId } from './milestones.js';
 import type { BuildsFromWarning } from './design.js';
+import { mentionLine, type CommentResponse } from './comment-response.js';
 
 const STATUS_CATEGORIES = ['todo', 'in_progress', 'in_review', 'done', 'wont_fix'] as const;
 type StatusCategory = (typeof STATUS_CATEGORIES)[number];
@@ -584,30 +585,10 @@ export function makeDeleteTicketHandler(client: OrbotoClient) {
   };
 }
 
-interface CommentResponse {
-  id: string;
-  content: string;
-  isInternal: boolean;
-  createdAt: string;
-  mentions?: Array<{ userId: string; fullName: string | null; email: string }>;
-  unresolvedMentions?: Array<{ token: string; reference: string; reason: string }>;
-}
-
-/** ORB-2168 - the "who did this reach" line of a comment write. */
-function mentionLine(created: CommentResponse): string | null {
-  const resolved = created.mentions ?? [];
-  const unresolved = created.unresolvedMentions ?? [];
-  if (resolved.length === 0 && unresolved.length === 0) return null;
-  const parts: string[] = [];
-  if (resolved.length > 0) parts.push(`notified ${resolved.map((m) => m.fullName ?? m.email).join(', ')}`);
-  if (unresolved.length > 0) parts.push(`UNRESOLVED ${unresolved.map((m) => `${m.token} (${m.reason})`).join(', ')}`);
-  return `Mentions: ${parts.join(' · ')}`;
-}
-
 export const commentToolConfig = {
   title: 'Post a comment',
   description:
-    'Post Markdown. isInternal=true hides it from guests. Attachment drafts are claimed atomically with the comment; never use public ticket uploads for private comments. Mention a person with the markup `@[Full Name](user:<uuid>)` - the UUIDs come from `orboto_list_users`. The response reports `mentions` (tokens that resolved to a user, who is then notified) and `unresolvedMentions` (tokens that named nobody); a mention is never silently dropped.',
+    'Post Markdown. isInternal=true hides it from guests. Attachment drafts are claimed atomically with the comment; never use public ticket uploads for private comments. Mention a person with the markup `@[Full Name](user:<uuid>)` - the UUIDs come from `orboto_list_users`. The response reports `mentions` (tokens that resolved to a user, who is then notified) and `unresolvedMentions` (tokens that named nobody); a mention is never silently dropped. On a decision, `decisionAnswer` says whether the comment woke the asking session; a comment from an agent session never answers a decision.',
   inputSchema: z.object({
     ticketKey: z.string().min(3),
     text: z.string().min(1),
@@ -633,6 +614,7 @@ export function makeCommentHandler(client: OrbotoClient) {
         text: [
           `Posted comment on [${ticket.ticketKey}]${created.isInternal ? ' (internal)' : ''}.`,
           ...(mentions ? [mentions] : []),
+          ...(created.decisionAnswer?.message ? [created.decisionAnswer.message] : []),
         ].join('\n'),
       }],
       structuredContent: {
@@ -642,6 +624,7 @@ export function makeCommentHandler(client: OrbotoClient) {
         createdAt: created.createdAt,
         mentions: created.mentions ?? [],
         unresolvedMentions: created.unresolvedMentions ?? [],
+        ...(created.decisionAnswer ? { decisionAnswer: created.decisionAnswer } : {}),
       },
     };
   };

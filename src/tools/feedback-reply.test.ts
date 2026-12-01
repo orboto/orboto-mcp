@@ -27,4 +27,14 @@ describe('orboto_feedback_reply', () => {
     expect(result.structuredContent).toEqual({ commentId: 'c-1', repliedAt: '2026-09-28T10:00:00.000Z' });
     expect(result.content[0]).toMatchObject({ type: 'text' });
   });
+
+  it('ORB-3402 - prints the decisionAnswer line when the reply lands on a decision', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ({
+      ok: true, status: 200, statusText: 'OK',
+      json: async () => ({ commentId: 'c-2', repliedAt: '2026-12-01T10:00:00.000Z', decisionAnswer: { outcome: 'no_asker', message: 'Decision not answered: no session asked it, so no session was woken.' } }),
+      text: async () => '',
+    } as unknown as Response));
+    const result = await makeFeedbackReplyHandler(client)({ ticketKey: 'FBK-2', content: 'Postgres.' });
+    expect((result.content[0] as { text: string }).text).toBe('Reply posted on FBK-2 (comment c-2, 2026-12-01T10:00:00.000Z).\nDecision not answered: no session asked it, so no session was woken.');
+  });
 });

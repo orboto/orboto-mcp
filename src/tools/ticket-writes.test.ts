@@ -9,6 +9,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { OrbotoApiError, OrbotoClient } from '../orboto-client.js';
@@ -21,6 +22,7 @@ import {
   makeListTicketDependenciesHandler,
   makeLabelTicketHandler, makeUnlabelTicketHandler, updateTicketToolConfig,
 } from './ticket-writes.js';
+import type { DecisionAnswer } from './comment-response.js';
 
 beforeEach(() => { vi.restoreAllMocks(); });
 afterEach(() => { vi.restoreAllMocks(); });
@@ -764,6 +766,26 @@ describe('orboto_comment', () => {
       ticketKey: 'ACME-1', text: 'shh', isInternal: true,
     });
     expect((res.content[0] as { text: string }).text).toContain('(internal)');
+  });
+
+  it('ORB-3402 - prints the decisionAnswer line and carries it in structuredContent; sent prints no line', async () => {
+    const answer = { outcome: 'agent_authored', message: 'Decision not answered: this comment came from an agent session.' };
+    stub([{ json: PROJ }, { json: TICKET }, { json: { id: 'c1', content: 'x', isInternal: false, createdAt: 'now', decisionAnswer: answer } }]);
+    const res = await makeCommentHandler(client)({ ticketKey: 'ACME-1', text: 'x' });
+    expect((res.content[0] as { text: string }).text).toBe(`Posted comment on [ACME-1].\n${answer.message}`);
+    expect((res.structuredContent as { decisionAnswer: unknown }).decisionAnswer).toEqual(answer);
+    stub([{ json: PROJ }, { json: TICKET }, { json: { id: 'c2', content: 'x', isInternal: false, createdAt: 'now', decisionAnswer: { outcome: 'sent' } } }]);
+    const sent = await makeCommentHandler(client)({ ticketKey: 'ACME-1', text: 'x' });
+    expect((sent.content[0] as { text: string }).text).toBe('Posted comment on [ACME-1].');
+  });
+
+  it('ORB-3402 - the DecisionAnswer mirror matches DecisionAnswerSchema and CommentSchema carries it', async () => {
+    const mod = await import(/* @vite-ignore */ fileURLToPath(new URL('../../../../packages/shared-schema/src/agent-comment-events.ts', import.meta.url))) as Record<string, { shape: Record<string, unknown>; safeParse(v: unknown): { success: boolean } }>;
+    const mirror: Required<DecisionAnswer> = { outcome: 'agent_authored', message: 'x' };
+    expect(Object.keys(mod.DecisionAnswerSchema.shape).sort()).toEqual(Object.keys(mirror).sort());
+    expect(mod.DecisionAnswerSchema.safeParse(mirror).success).toBe(true);
+    const activity = await import(/* @vite-ignore */ fileURLToPath(new URL('../../../../packages/shared-schema/src/activity.ts', import.meta.url))) as Record<string, { shape: Record<string, unknown> }>;
+    expect(Object.keys(activity.CommentSchema.shape)).toContain('decisionAnswer');
   });
 });
 
