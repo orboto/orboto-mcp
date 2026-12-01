@@ -30,6 +30,30 @@ describe('spec readiness tool contracts', () => {
     expect(JSON.stringify(result.content)).toContain('release the specification');
   });
 
+  it.each([makeWorkStartHandler, makeWorkSessionStartHandler])('names a decision as a question to a person, passes the API body on and never suggests a takeover (ORB-3399)', async (factory) => {
+    const client = new OrbotoClient({ baseUrl: 'https://orboto.example.test', apiKey: 'test' });
+    vi.spyOn(client, 'get').mockResolvedValueOnce({ id: 'project', key: 'ORB' }).mockResolvedValueOnce({ id: 'ticket', projectId: 'project' });
+    const body = { error: 'A decision is answered by a person.', errorKey: 'errors.tickets.decision_not_claimable' };
+    vi.spyOn(client, 'post').mockRejectedValue(new OrbotoApiError(409, JSON.stringify(body), 'test'));
+    const result = await factory(client)({ ticketKey: 'ORB-3399' });
+    expect(result).toMatchObject({ isError: true, structuredContent: { ...body, decision: true } });
+    expect(result.structuredContent).not.toHaveProperty('conflict');
+    const text = JSON.stringify(result.content);
+    expect(text).toContain('decision');
+    expect(text).not.toMatch(/takeover|held by|another role/);
+  });
+
+  it('answers a claim of a decision the same way and leaves the other assignees alone (ORB-3399)', async () => {
+    const client = new OrbotoClient({ baseUrl: 'https://orboto.example.test', apiKey: 'test' });
+    vi.spyOn(client, 'get').mockResolvedValueOnce({ id: 'me' }).mockResolvedValueOnce({ id: 'project', key: 'ORB' }).mockResolvedValueOnce({ id: 'ticket', projectId: 'project', statusCategory: 'todo', assignees: [{ userId: 'person' }] });
+    vi.spyOn(client, 'post').mockRejectedValue(new OrbotoApiError(409, '{"errorKey":"errors.tickets.decision_not_claimable"}', 'test'));
+    const remove = vi.spyOn(client, 'delete'); const patch = vi.spyOn(client, 'patch');
+    const result = await makeClaimHandler(client)({ ticketKey: 'ORB-3399', sole: true });
+    expect(result).toMatchObject({ isError: true, structuredContent: { errorKey: 'errors.tickets.decision_not_claimable', decision: true } });
+    expect(JSON.stringify(result.content)).not.toMatch(/takeover/);
+    expect(remove).not.toHaveBeenCalled(); expect(patch).not.toHaveBeenCalled();
+  });
+
   it('stops a repeated sole claim at the gate before removing someone else', async () => {
     const client = new OrbotoClient({ baseUrl: 'https://orboto.example.test', apiKey: 'test' });
     vi.spyOn(client, 'get').mockResolvedValueOnce({ id: 'me' }).mockResolvedValueOnce({ id: 'project', key: 'ORB' }).mockResolvedValueOnce({ id: 'ticket', projectId: 'project', statusCategory: 'in_progress', assignees: [{ userId: 'me' }, { userId: 'other' }] });

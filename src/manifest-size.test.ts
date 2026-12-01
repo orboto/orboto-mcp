@@ -284,6 +284,14 @@ afterEach(() => { vi.restoreAllMocks(); });
  * shared OQL source text of the six bulk tools shrank, each full text kept:
  * full = 169,337 over HTTP and 169,377 on the stdio build, 23 chars free;
  * curated = 37,342.
+ * ORB-3399 added the ticket type `decision` to the type enum of
+ * `orboto_create_ticket`, `orboto_update_ticket`, `orboto_bulk_patch_tickets`
+ * and `orboto_bulk_create_tickets` (+11 each, three of them curated) inside
+ * the ceiling: the wire summaries of `orboto_lane_pause` (-21) and
+ * `orboto_lane_stop` (-14) name the same action in fewer words, each full
+ * text kept: full = 169,346 over HTTP and 169,386 on the stdio build, 14
+ * chars free; curated = 37,375. The second lander of ORB-3388 (S2) and
+ * ORB-3387 re-measure from these figures.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

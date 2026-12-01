@@ -109,10 +109,12 @@ export function makeSetRaciHandler(client: OrbotoClient) {
     } catch (err) {
       if (err instanceof OrbotoApiError && err.status === 409) {
         let msg = err.body;
-        try { msg = (JSON.parse(err.body) as { error?: string }).error ?? err.body; } catch { /* keep raw */ }
+        let errorKey: string | undefined;
+        try { ({ error: msg = err.body, errorKey } = JSON.parse(err.body) as { error?: string; errorKey?: string }); } catch { /* keep raw */ }
         return {
+          isError: true,
           content: [{ type: 'text', text: `Could not set ${role} on [${ticket.ticketKey}]: ${msg}` }],
-          structuredContent: { error: 'conflict', ticketKey: ticket.ticketKey, message: msg },
+          structuredContent: { error: 'conflict', ticketKey: ticket.ticketKey, message: msg, ...(errorKey ? { errorKey } : {}) },
         };
       }
       throw err;

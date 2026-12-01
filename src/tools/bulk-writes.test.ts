@@ -338,6 +338,33 @@ describe('orboto_bulk_assign_tickets', () => {
       failed: [],
     });
   });
+
+  it.each([
+    ['errors.tickets.decision_not_claimable', 'A decision is answered by a person.'],
+    ['errors.tickets.spec_not_ready', 'The specification is not ready.'],
+  ])('reports any other 409 as failed with its errorKey: %s (ORB-3399)', async (errorKey, error) => {
+    stub([
+      ...resolveOK(1),
+      { json: [{ userId: 'u1', user: { email: 'bot@orboto.io', fullName: 'Bot' }, role: { name: 'dev' } }] },
+      { ok: false, status: 409, json: { error, errorKey } },
+    ]);
+    const res = await makeBulkAssignTicketsHandler(client)({ ticketKeys: ['ACME-1'], assigneeEmail: 'bot@orboto.io' });
+    const out = res.structuredContent as { successful: string[]; failed: Array<{ ticketKey: string; error: string }> };
+    expect(out.successful).toEqual([]);
+    expect(out.failed).toHaveLength(1);
+    expect(out.failed[0].ticketKey).toBe('ACME-1');
+    expect(out.failed[0].error).toContain(errorKey);
+  });
+
+  it('treats a 409 with errorKey already_assigned as success', async () => {
+    stub([
+      ...resolveOK(1),
+      { json: [{ userId: 'u1', user: { email: 'who@orboto.io', fullName: 'Who' }, role: { name: 'dev' } }] },
+      { ok: false, status: 409, json: { error: 'User is already assigned', errorKey: 'errors.tickets.already_assigned' } },
+    ]);
+    const res = await makeBulkAssignTicketsHandler(client)({ ticketKeys: ['ACME-1'], assigneeEmail: 'who@orboto.io' });
+    expect(res.structuredContent).toMatchObject({ successful: ['ACME-1'], failed: [] });
+  });
 });
 
 describe('orboto_bulk_unassign_tickets', () => {

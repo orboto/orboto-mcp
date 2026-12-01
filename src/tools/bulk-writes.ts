@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
 import { resolveTicketByKey, noTimeBody, runDoneGate, blockersHintOfBody, closeTarget, CLOSE_RESOLUTIONS, type CloseResolution, type CloseTarget, type TicketRow } from './shared.js';
+import { isAlreadyAssigned, TicketTypeSchema } from './spec-schemas.js';
 
 const STATUS_CATEGORIES = ['todo', 'in_progress', 'in_review', 'done', 'wont_fix'] as const;
 type StatusCategory = (typeof STATUS_CATEGORIES)[number];
@@ -128,7 +129,7 @@ export const bulkPatchTicketsToolConfig = {
     patch: z.object({
       title: z.string().min(1).max(255).optional(),
       description: z.string().optional(),
-      type: z.enum(['task', 'bug', 'story', 'epic']).optional(),
+      type: TicketTypeSchema.optional(),
       priority: z.enum(['blocker', 'high', 'normal', 'low', 'trivial']).optional(),
       dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
@@ -332,7 +333,7 @@ export function makeBulkAssignTicketsHandler(client: OrbotoClient) {
         try {
           await client.post(`/projects/${t.projectId}/tickets/${t.id}/assignees/${userId}`, {});
         } catch (err) {
-          if (err instanceof OrbotoApiError && err.status === 409) {
+          if (err instanceof OrbotoApiError && err.status === 409 && isAlreadyAssigned(err.body)) {
             outcome.successful.push(k);
             continue;
           }

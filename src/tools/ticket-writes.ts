@@ -1,5 +1,5 @@
 import { specReleaseInfo, MILESTONE_REF_PARAM, formatEstimateMinutes, noTimeBody, runDoneGate, closeTarget, CLOSE_RESOLUTIONS, type CloseResolution } from './shared.js';
-import { TicketSpecStateSchema, isAlreadyAssigned, type TicketSpecState } from './spec-schemas.js';
+import { TicketSpecStateSchema, TicketTypeSchema, isAlreadyAssigned, type TicketSpecState, type TicketType } from './spec-schemas.js';
 /**
  * ORB-244 Phase C Group 1 - ticket mutation tools.
  *
@@ -83,12 +83,13 @@ export const createTicketToolConfig = {
     + '**Pre-flight (ORB-2162):** `dryRun: true` runs the same language, type, label and duplicate checks the write runs and returns their verdicts WITHOUT creating anything - `structuredContent.preflight` carries `ok`, `severity`, `blockedBy` and one verdict per check, each with the exact message the real create would answer with. Use it when a create would otherwise cost a round trip to fix the payload afterwards; re-send the same arguments without `dryRun` once the verdicts are clean. '
     + '**Builds from (ORB-3188):** `buildsFrom` (a design handle: doc key, ticket key or UUID) links the new ticket as a build ticket of that design; a link that cannot be written leaves the ticket created and returns `buildsFromWarning` with its code. '
     + '**Estimate (ORB-3100):** an agent account must pass `estimate` (your own time) for a story, task or bug, else 400 `errors.tickets.estimate_required`. '
-    + '**Parameter notes.** `deliveryMode` (ORB-1608) is the role-aware commit policy that replaced the blanket one-commit-per-ticket rule: implementation/docs expect exactly one linked commit (closing without one is a non-blocking warning); review/admin/epic never expect one - reviews are read-only, admin work carries external evidence, epics derive completion from their children; unset defaults to "epic" when type=epic, else "implementation". `milestone` takes a key ("ORB-M3"), a name, or a UUID and is looked up in the project including closed milestones - unknown or ambiguous is an error, so pass the key/UUID when a name repeats. `labels` and `assigneeEmails` attach ATOMICALLY inside the create (ORB-1416): an unknown label or non-member email rolls the whole create back with a 400, leaving no orphan ticket - there is no separate attach call to retry.',
+    + '**Decision (ORB-3399):** `type: "decision"` is a question to a person; name the person who decides in `assigneeEmails` (an active internal person, not an agent account), else 400 `errors.tickets.decision_needs_decider`. No agent works on it or holds it as R or A (409 `errors.tickets.decision_not_claimable`); its delivery mode is `admin`, and the tickets that depend on it wake when it closes. '
+    + '**Parameter notes.** `deliveryMode` (ORB-1608) is the role-aware commit policy that replaced the blanket one-commit-per-ticket rule: implementation/docs expect exactly one linked commit (closing without one is a non-blocking warning); review/admin/epic never expect one - reviews are read-only, admin work carries external evidence, epics derive completion from their children; unset defaults to "epic" when type=epic, "admin" when type=decision, else "implementation". `milestone` takes a key ("ORB-M3"), a name, or a UUID and is looked up in the project including closed milestones - unknown or ambiguous is an error, so pass the key/UUID when a name repeats. `labels` and `assigneeEmails` attach ATOMICALLY inside the create (ORB-1416): an unknown label or non-member email rolls the whole create back with a 400, leaving no orphan ticket - there is no separate attach call to retry.',
   inputSchema: z.object({
     projectKey: z.string().min(1),
     title: z.string().min(1).max(255),
     description: z.string().optional(),
-    type: z.enum(['task', 'bug', 'story', 'epic']).optional(),
+    type: TicketTypeSchema.optional(),
     priority: z.enum(['blocker', 'high', 'normal', 'low', 'trivial']).optional(),
     override: z.boolean().optional(),
     reason: z.string().trim().min(1).max(2000).optional(),
@@ -112,7 +113,7 @@ export const createTicketToolConfig = {
 export function makeCreateTicketHandler(client: OrbotoClient) {
   return async (input: {
     projectKey: string; title: string; description?: string;
-    type?: 'task' | 'bug' | 'story' | 'epic';
+    type?: TicketType;
     priority?: 'blocker' | 'high' | 'normal' | 'low' | 'trivial';
     override?: boolean;
     reason?: string;
@@ -432,7 +433,7 @@ export const updateTicketToolConfig = {
       title: z.string().min(1).max(255).optional(),
       description: z.string().optional(),
       customerSummary: z.string().max(2000).nullable().optional().describe('Report text; null uses AI/title.'),
-      type: z.enum(['task', 'bug', 'story', 'epic']).optional(),
+      type: TicketTypeSchema.optional(),
       priority: z.enum(['blocker', 'high', 'normal', 'low', 'trivial']).optional(),
       specState: TicketSpecStateSchema.optional(),
       deliveryMode: z.enum(['implementation', 'docs', 'review', 'admin', 'epic']).optional(),

@@ -221,11 +221,11 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
     'A doc as PDF, a base64 resource attachment.',
   orboto_list_doc_attachments:
     'A doc\'s attachments, newest first, with download URLs.',
-  /** ORB-3188 - shorter wire summaries that buy the room of `orboto_design` (concept ORB-D205, 8.3); each full text stays in `getToolDoc`. */
+  /** ORB-3188 - shorter wire summaries that buy the room of `orboto_design` (concept ORB-D205, 8.3), shortened again for the `decision` ticket type (ORB-3399); each full text stays in `getToolDoc`. */
   orboto_lane_stop:
-    'Stop a lane now: interrupts the running turn, releases the work session; stays paused until resume.',
+    'Stop a lane now: interrupts the turn, releases the work session; paused until resume.',
   orboto_lane_pause:
-    'Pause a lane at its next turn boundary (work session is held) or resume it; orboto_lane_stop interrupts the running turn.',
+    'Pause a lane at its next turn boundary (session held) or resume it; orboto_lane_stop interrupts now.',
   orboto_connector:
     'Connector links: source link, list, health, sync.',
   orboto_ci_log:

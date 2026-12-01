@@ -5,7 +5,8 @@
  * tool also answers `topic`; a call with neither lists the topics); ORB-2264
  * made `orboto_agent_notify.targetEmail` optional (`to` names the recipient
  * too, a role address like integrator@KEY reaches several accounts; the
- * parameter stays and narrows a role address to one account).
+ * parameter stays and narrows a role address to one account); ORB-3399
+ * added `decision` to the `type` enum of the four ticket writers.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';

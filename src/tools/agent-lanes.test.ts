@@ -193,8 +193,8 @@ describe('lane control tool configs', () => {
     const stop = summarizeToolDescription('orboto_lane_stop', laneStopToolConfig.description);
     expect(pause.length).toBeLessThanOrEqual(SUMMARY_MAX_CHARS);
     expect(stop.length).toBeLessThanOrEqual(SUMMARY_MAX_CHARS);
-    expect(pause).toMatch(/next turn boundary.*work session is held.*orboto_lane_stop interrupts the running turn/);
-    expect(stop).toMatch(/interrupts the running turn.*stays paused until resume/);
+    expect(pause).toMatch(/next turn boundary.*session held.*orboto_lane_stop interrupts/);
+    expect(stop).toMatch(/interrupts the turn.*releases the work session.*paused until resume/);
   });
 
   it('bound the lane and reason inputs', () => {

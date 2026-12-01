@@ -8,6 +8,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
 import { resolveProjectByKey, resolveTicketByKey, type TicketRow } from './shared.js';
 import { resolveMilestoneByNameOrId } from './milestones.js';
+import { TicketTypeSchema } from './spec-schemas.js';
 
 interface SimilarWarning {
   id: string;
@@ -22,7 +23,7 @@ interface LanguageWarning { detected: string; expected: string }
 const TicketDraftSchema = z.object({
   title: z.string().min(1).max(255),
   description: z.string().optional(),
-  type: z.enum(['task', 'bug', 'story', 'epic']).optional().describe('Default: task.'),
+  type: TicketTypeSchema.optional().describe('Default: task.'),
   priority: z.enum(['blocker', 'high', 'normal', 'low', 'trivial']).optional().describe('Default: normal.'),
   deliveryMode: z.enum(['implementation', 'docs', 'review', 'admin', 'epic']).optional(),
   milestone: z.string().optional().describe('Key ("ORB-M3"), name or UUID; overrides the call-level one.'),
@@ -37,7 +38,8 @@ const TicketDraftSchema = z.object({
 export const bulkCreateTicketsToolConfig = {
   title: 'Create many tickets',
   description:
-    'Create up to 50 tickets in one call. It is the right tool whenever you are about to create more than ~3 tickets (milestone planning, epic breakdown, import). Per-draft error isolation: a rejected draft (bad label, language block, hard duplicate-block) is reported in `failed` while the rest are still created. Duplicate detection runs per draft and is reported compactly - one line per flagged draft in `duplicateFlags`; review those before treating them as new work. A call-level `milestone` / `parentTicketKey` applies to every draft unless the draft overrides it. Drafts are created in array order, so a draft can NOT reference a sibling draft as parent - create parents first (or in a first call).',
+    'Create up to 50 tickets in one call. It is the right tool whenever you are about to create more than ~3 tickets (milestone planning, epic breakdown, import). Per-draft error isolation: a rejected draft (bad label, language block, hard duplicate-block) is reported in `failed` while the rest are still created. Duplicate detection runs per draft and is reported compactly - one line per flagged draft in `duplicateFlags`; review those before treating them as new work. A call-level `milestone` / `parentTicketKey` applies to every draft unless the draft overrides it. Drafts are created in array order, so a draft can NOT reference a sibling draft as parent - create parents first (or in a first call).'
+    + ' **Decision (ORB-3399):** a draft of `type: "decision"` is a question to a person; give the person who decides in `assigneeEmails` (an active internal person, not an agent account), else the draft fails with 400 `errors.tickets.decision_needs_decider`. No agent works on it or holds it as R or A; the tickets that depend on it wake when it closes.',
   inputSchema: z.object({
     projectKey: z.string().min(1).describe('All drafts land here.'),
     tickets: z.array(TicketDraftSchema).min(1).max(50).describe('Drafts, created in order.'),

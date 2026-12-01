@@ -439,6 +439,7 @@
       ],
       "tickets[].type": [
         "bug",
+        "decision",
         "epic",
         "story",
         "task"
@@ -495,6 +496,7 @@
       ],
       "patch.type": [
         "bug",
+        "decision",
         "epic",
         "story",
         "task"
@@ -777,6 +779,7 @@
       ],
       "type": [
         "bug",
+        "decision",
         "epic",
         "story",
         "task"
@@ -2308,6 +2311,7 @@
       ],
       "patch.type": [
         "bug",
+        "decision",
         "epic",
         "story",
         "task"

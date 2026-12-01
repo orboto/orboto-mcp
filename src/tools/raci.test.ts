@@ -48,6 +48,17 @@ describe('orboto_set_raci (ORB-1037)', () => {
     expect(res.structuredContent).toMatchObject({ error: 'conflict' });
     expect((res.content[0] as { text: string }).text).toMatch(/already has an Accountable/);
   });
+
+  it('marks a refused role as an error and passes the errorKey on (ORB-3399)', async () => {
+    stub([
+      { json: PROJ },
+      { json: TICKET },
+      { json: MEMBERS },
+      { status: 409, json: { error: 'A decision is answered by a person.', errorKey: 'errors.tickets.decision_not_claimable' } },
+    ]);
+    const res = await makeSetRaciHandler(client)({ ticketKey: 'ACME-42', userEmail: 'dana@x.io', role: 'R' });
+    expect(res).toMatchObject({ isError: true, structuredContent: { error: 'conflict', errorKey: 'errors.tickets.decision_not_claimable' } });
+  });
 });
 
 describe('orboto_raci (ORB-1037)', () => {
