@@ -3,13 +3,17 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type { OrbotoClient } from '../orboto-client.js';
 import { toolInToolset } from '../toolset.js';
 import {
   importCancelToolConfig, importStageToolConfig, importStagingToolConfig,
   makeImportCancelHandler, makeImportStageHandler, makeImportStagingHandler, stagingLines,
 } from './import-staging.js';
+
+interface JsonProperty { type?: string | string[]; anyOf?: JsonProperty[] }
 
 const TOKEN = '3f2b6c1e-8a4d-4e5f-9b7a-1c2d3e4f5a6b';
 const textOf = (result: { content: unknown[] }): string => (result.content[0] as { text: string }).text;
@@ -78,14 +82,20 @@ describe('contract', () => {
     expect(importCancelToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });
 
-  it('the staging progress mirrors ImportStagingProgressSchema of @orboto/shared-schema', () => {
-    const shared = readFileSync(resolve(process.cwd(), '../../packages/shared-schema/src/import-jobs.ts'), 'utf8');
-    const block = /export const ImportStagingProgressSchema = z\.object\(\{([\s\S]*?)\n\}\);/.exec(shared)?.[1] ?? '';
-    const fields = [...block.matchAll(/^\s{2}(\w+):/gm)].map((m) => m[1]).sort();
+  it('the staging progress mirrors ImportStagingProgressSchema of @orboto/shared-schema', async () => {
+    const specifier = fileURLToPath(new URL('../../../../packages/shared-schema/src/import-jobs.ts', import.meta.url));
+    const { ImportStagingProgressSchema } = await import(/* @vite-ignore */ specifier) as { ImportStagingProgressSchema: z.core.$ZodType };
     const mirror = readFileSync(resolve(process.cwd(), 'src/tools/import-staging.ts'), 'utf8');
     const local = /export interface StagingProgress \{([\s\S]*?)\n\}/.exec(mirror)?.[1] ?? '';
-    expect([...local.matchAll(/^\s{2}(\w+)\??:/gm)].map((m) => m[1]).sort()).toEqual(fields);
-    expect(fields).toEqual(['percent', 'revivals', 'waitingUntil', 'waits']);
+    const localFields = [...local.matchAll(/^\s{2}(\w+)(\??): ([^;]+);/gm)];
+    const tsType = (p: JsonProperty): string => (p.anyOf ? p.anyOf.map(tsType) : [p.type ?? []].flat().map((t) => (t === 'integer' ? 'number' : t))).join(' | ');
+    for (const io of ['input', 'output'] as const) {
+      const json = z.toJSONSchema(ImportStagingProgressSchema, { io }) as { properties: Record<string, JsonProperty>; required?: string[] };
+      expect(localFields.map((m) => m[1]).sort(), io).toEqual(Object.keys(json.properties).sort());
+      expect(localFields.filter((m) => !m[2]).map((m) => m[1]).sort(), io).toEqual([...(json.required ?? [])].sort());
+      expect(Object.fromEntries(localFields.map((m) => [m[1], m[3]])), io).toEqual(Object.fromEntries(Object.entries(json.properties).map(([k, p]) => [k, tsType(p)])));
+    }
+    expect(localFields.map((m) => m[1]).sort()).toEqual(['percent', 'revivals', 'waitingUntil', 'waits']);
   });
 
   it('keeps the staging tools out of the curated, minimal and channel sets', () => {
