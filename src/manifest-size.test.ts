@@ -296,7 +296,10 @@ afterEach(() => { vi.restoreAllMocks(); });
  * `orboto_messages` (+58, curated too), paid for by the wire text of its
  * `dismiss` parameter, which the full description already states (-84):
  * full = 169,320 over HTTP and 169,360 on the stdio build, 40 chars free;
- * curated = 37,349.
+ * curated = 37,349. Its fix round gave `translate` the wire text "Language
+ * tag, e.g. de." (+39) so a model sends a locale, not a language name:
+ * full = 169,359 over HTTP and 169,399 on the stdio build, 1 char free;
+ * curated = 37,388.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

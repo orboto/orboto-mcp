@@ -13,7 +13,7 @@ import type { OrbotoClient } from '../orboto-client.js';
 import { makeAgentMessageWorkHandler } from './agent-message-work.js';
 import { mcpInstanceToken } from './shared.js';
 import { printableJson } from './printable-text.js';
-import { translateMessages } from './agent-messages-translate.js';
+import { TRANSLATE_LOCALE_PATTERN, translateMessages } from './agent-messages-translate.js';
 
 interface Party { userId: string; email: string; sessionId: string | null; role: string | null; label: string }
 const PartySchema = z.object({ userId: z.string(), email: z.string(), sessionId: z.string().nullable(), role: z.string().nullable(), label: z.string() });
@@ -36,6 +36,7 @@ interface AgentMessage {
   readAt: string | null;
   dismissed: { reason: string; note: string | null; duplicateOf: string | null; createdAt: string } | null;
   excerpt?: string;
+  excerptChars?: number;
   payloadChars?: number;
   own?: boolean;
   repeatCount?: number;
@@ -93,7 +94,7 @@ export const agentMessagesToolConfig = {
     threadId: z.guid().optional(),
     kind: z.enum(['request', 'error', 'info', 'complete']).optional(),
     cursor: z.string().max(500).optional(),
-    translate: z.string().min(2).max(8).optional(),
+    translate: z.string().min(2).max(8).optional().describe('Language tag, e.g. de.'),
     ackIds: z.array(z.guid()).max(200).optional(),
     dismiss: z.object({
       ids: z.array(z.guid()).min(1).max(200),
@@ -134,7 +135,7 @@ export const agentMessagesToolConfig = {
 /** ORB-2502 - the compact view: the header, the first 300 payload characters indented, and how much was left out. */
 function compactLines(m: AgentMessage, header: string): string[] {
   const excerpt = m.excerpt ?? '';
-  const rest = (m.payloadChars ?? 0) - Array.from(excerpt).length;
+  const rest = (m.payloadChars ?? 0) - (m.excerptChars ?? Array.from(excerpt).length);
   return [
     header,
     ...(excerpt ? excerpt.replace(/\n+$/, '').split('\n').map((line) => `  ${line}`) : []),
@@ -150,8 +151,10 @@ function sentState(m: AgentMessage): string {
 
 export function makeAgentMessagesHandler(client: OrbotoClient) {
   return async (args: { all?: boolean; limit?: number; since?: string; project?: string; includeOwnSends?: boolean; direction?: 'received' | 'sent'; threadId?: string; kind?: string; cursor?: string; translate?: string; ackIds?: string[]; dismiss?: DismissInput; messageWork?: Parameters<ReturnType<typeof makeAgentMessageWorkHandler>>[0] }, extra?: unknown): Promise<CallToolResult> => {
+    if (args.translate !== undefined && !TRANSLATE_LOCALE_PATTERN.test(args.translate)) throw new Error('translate takes a language tag such as de, pt-BR or zh-Hant.');
     if (args.messageWork) {
       if (args.ackIds?.length) throw new Error('Use a separate explicit ACK call.');
+      if (args.translate !== undefined) throw new Error('translate reads the inbox list; call it without messageWork.');
       const result = await makeAgentMessageWorkHandler(client)(args.messageWork, extra as { sessionId?: string } | undefined);
       return { content: result.content, structuredContent: { messages: [], acked: 0, work: result.structuredContent } };
     }

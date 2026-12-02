@@ -57,6 +57,30 @@ describe('ORB-3433 - orboto_messages translate', () => {
     expect(structured.messages[1].payload).toEqual({ message: '[de] Run `npm ci` on ORB-42', type: 'ticket_comment' });
   });
 
+  it('counts the characters left out from the original excerpt, not the translated one', async () => {
+    const posts: Array<{ url: string; body: { text: string; targetLocale: string } }> = [];
+    stub(posts);
+    const text = (await makeAgentMessagesHandler(client)({ translate: 'de' }, { sessionId: 'abc' }) ).content[0] as { text: string };
+    expect(text.text).not.toContain('more characters');
+    messages[0].payloadChars = 40;
+    try {
+      const longer = (await makeAgentMessagesHandler(client)({ translate: 'de' }, { sessionId: 'abc' })).content[0] as { text: string };
+      expect(longer.text).toContain(`  ... ${40 - Array.from(messages[0].excerpt).length} more characters (all:true prints everything)`);
+    } finally {
+      messages[0].payloadChars = 30;
+    }
+  });
+
+  it('refuses a translate value that is no language tag, and translate beside messageWork, before any request', async () => {
+    const posts: Array<{ url: string; body: { text: string; targetLocale: string } }> = [];
+    stub(posts);
+    const fetchSpy = vi.mocked(globalThis.fetch);
+    await expect(makeAgentMessagesHandler(client)({ translate: '  ' }, { sessionId: 'abc' })).rejects.toThrow('language tag');
+    await expect(makeAgentMessagesHandler(client)({ translate: 'de"x' }, { sessionId: 'abc' })).rejects.toThrow('language tag');
+    await expect(makeAgentMessagesHandler(client)({ translate: 'de', messageWork: { messageId: 'm1' } as never }, { sessionId: 'abc' })).rejects.toThrow('without messageWork');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('sends nothing to /ai/translate without translate', async () => {
     const posts: Array<{ url: string; body: { text: string; targetLocale: string } }> = [];
     stub(posts);
