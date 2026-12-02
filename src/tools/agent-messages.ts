@@ -13,6 +13,7 @@ import type { OrbotoClient } from '../orboto-client.js';
 import { makeAgentMessageWorkHandler } from './agent-message-work.js';
 import { mcpInstanceToken } from './shared.js';
 import { printableJson } from './printable-text.js';
+import { translateMessages } from './agent-messages-translate.js';
 
 interface Party { userId: string; email: string; sessionId: string | null; role: string | null; label: string }
 const PartySchema = z.object({ userId: z.string(), email: z.string(), sessionId: z.string().nullable(), role: z.string().nullable(), label: z.string() });
@@ -79,7 +80,7 @@ const UNREGISTERED_INBOX_HINT = 'Not registered: only account mail is listed. Re
 
 export const agentMessagesToolConfig = {
   title: 'Agent inbox',
-  description: 'Your inbox as THIS session sees it. It holds mail to this session, account mail inside your declared scope, broadcasts; sibling-session mail and own sends stay out (includeOwnSends lists your sends with recipient session, delivered/read state, thread), all:true is the account view in full (ORB-2136). Default: the newest 4 unread, newest first, a header plus 300 payload characters each, then `N unread, M older than 7 days`; limit and since (ISO time or message id) narrow it. Server-side filters (ORB-2548): direction sent (only your sends, any read state), threadId (that message and its answers), kind; nextCursor continues the page (cursor). Before orboto_session_start only account mail is listed; register to see mail addressed to your session (ORB-2347). messageWork carries durable work ownership (mutation schema: orboto_api_search) - claim before executing. ackIds (message ids) acks: it completes an unclaimed request; claimed work with open steps is refused until messageWork completes or blocks it. dismiss: not_mine hides it here and tells the sender, obsolete/duplicate close it for the account (note or duplicateOf required). Never leave mail you read and judged. Reply via orboto_agent_notify with threadId (toSessionRef = from.sessionId).',
+  description: 'Your inbox as THIS session sees it. It holds mail to this session, account mail inside your declared scope, broadcasts; sibling-session mail and own sends stay out (includeOwnSends lists your sends with recipient session, delivered/read state, thread), all:true is the account view in full (ORB-2136). Default: the newest 4 unread, newest first, a header plus 300 payload characters each, then `N unread, M older than 7 days`; limit and since (ISO time or message id) narrow it. Server-side filters (ORB-2548): direction sent (only your sends, any read state), threadId (that message and its answers), kind; nextCursor continues the page (cursor). Before orboto_session_start only account mail is listed; register to see mail addressed to your session (ORB-2347). messageWork carries durable work ownership (mutation schema: orboto_api_search) - claim before executing. ackIds (message ids) acks: it completes an unclaimed request; claimed work with open steps is refused until messageWork completes or blocks it. dismiss: not_mine hides it here and tells the sender, obsolete/duplicate close it for the account (note or duplicateOf required). Never leave mail you read and judged. Reply via orboto_agent_notify with threadId (toSessionRef = from.sessionId). translate (a locale such as de) returns each shown subject and text translated through POST /ai/translate, code, links and ticket keys kept (ORB-3433).',
   inputSchema: z.object({
     messageWork: z.record(z.string(), z.unknown()).optional()
       .describe('Work envelope {messageId, mutation, cursor, limit, openOnly}.'),
@@ -92,13 +93,14 @@ export const agentMessagesToolConfig = {
     threadId: z.guid().optional(),
     kind: z.enum(['request', 'error', 'info', 'complete']).optional(),
     cursor: z.string().max(500).optional(),
+    translate: z.string().min(2).max(8).optional(),
     ackIds: z.array(z.guid()).max(200).optional(),
     dismiss: z.object({
       ids: z.array(z.guid()).min(1).max(200),
       reason: z.enum(['not_mine', 'obsolete', 'duplicate']),
       note: z.string().max(500).optional(),
       duplicateOf: z.guid().optional(),
-    }).optional().describe('Dismiss with a reason; obsolete/duplicate need note or duplicateOf.'),
+    }).optional(),
   }).shape,
   outputSchema: z.object({
     work: z.record(z.string(), z.unknown()).optional(),
@@ -147,7 +149,7 @@ function sentState(m: AgentMessage): string {
 }
 
 export function makeAgentMessagesHandler(client: OrbotoClient) {
-  return async (args: { all?: boolean; limit?: number; since?: string; project?: string; includeOwnSends?: boolean; direction?: 'received' | 'sent'; threadId?: string; kind?: string; cursor?: string; ackIds?: string[]; dismiss?: DismissInput; messageWork?: Parameters<ReturnType<typeof makeAgentMessageWorkHandler>>[0] }, extra?: unknown): Promise<CallToolResult> => {
+  return async (args: { all?: boolean; limit?: number; since?: string; project?: string; includeOwnSends?: boolean; direction?: 'received' | 'sent'; threadId?: string; kind?: string; cursor?: string; translate?: string; ackIds?: string[]; dismiss?: DismissInput; messageWork?: Parameters<ReturnType<typeof makeAgentMessageWorkHandler>>[0] }, extra?: unknown): Promise<CallToolResult> => {
     if (args.messageWork) {
       if (args.ackIds?.length) throw new Error('Use a separate explicit ACK call.');
       const result = await makeAgentMessageWorkHandler(client)(args.messageWork, extra as { sessionId?: string } | undefined);
@@ -189,7 +191,9 @@ export function makeAgentMessagesHandler(client: OrbotoClient) {
     const instanceToken = mcpInstanceToken(undefined, extra as { sessionId?: string } | undefined);
     if (args.includeOwnSends) q.set('includeOwn', 'true');
     else if (args.direction !== 'sent') q.set('excludeRef', instanceToken);
-    const { messages, sessionId, counts, nextCursor, inbox } = await client.get<{ messages: AgentMessage[]; sessionId?: string | null; counts?: InboxCounts; nextCursor?: string | null; inbox?: InboxView }>(`/v1/agent/messages?${q.toString()}`, { instanceToken });
+    const listed = await client.get<{ messages: AgentMessage[]; sessionId?: string | null; counts?: InboxCounts; nextCursor?: string | null; inbox?: InboxView }>(`/v1/agent/messages?${q.toString()}`, { instanceToken });
+    const { sessionId, counts, nextCursor, inbox } = listed;
+    const messages = args.translate ? await translateMessages(client, listed.messages, args.translate, compact ? 'excerpt' : 'payload') : listed.messages;
     const header = (m: AgentMessage) => `${m.own ? `[sent] ${sentState(m)} ` : ''}[${m.kind}]${m.projectKey ? ` [${m.projectKey}]` : ''}${repeatMarks(m)} ${m.subject} (from ${m.from?.label ?? m.fromUserId} to ${m.to?.label ?? m.toUserId}, ${m.createdAt}, id ${m.id}${m.threadId ? `, thread ${m.threadId}` : ''})`;
     const lines = messages.length === 0
       ? [acked > 0 ? `Acknowledged ${acked} message(s). Inbox empty.` : 'Inbox empty.']
@@ -198,6 +202,7 @@ export function makeAgentMessagesHandler(client: OrbotoClient) {
     if (messages.length > 0) {
       lines.push(`Acknowledge with ackIds once handled; reply via orboto_agent_notify with threadId (toSessionRef = the sender's instance short id reaches that session only).`);
     }
+    if (args.translate && messages.length > 0) lines.push(`Subjects and texts translated to ${args.translate} through /ai/translate; call without translate for the original.`);
     if (compact && counts) lines.push(`${counts.unread} unread, ${counts.olderThan7Days} older than 7 days (all, limit N, since)`);
     if (nextCursor) lines.push(`More messages: call again with cursor "${nextCursor}".`);
     if (args.dismiss) {

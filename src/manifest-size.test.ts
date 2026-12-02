@@ -292,6 +292,11 @@ afterEach(() => { vi.restoreAllMocks(); });
  * text kept: full = 169,346 over HTTP and 169,386 on the stdio build, 14
  * chars free; curated = 37,375. The second lander of ORB-3388 (S2) and
  * ORB-3387 re-measure from these figures.
+ * ORB-3433 added `translate` (a locale, 2 to 8 characters) to
+ * `orboto_messages` (+58, curated too), paid for by the wire text of its
+ * `dismiss` parameter, which the full description already states (-84):
+ * full = 169,320 over HTTP and 169,360 on the stdio build, 40 chars free;
+ * curated = 37,349.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */
