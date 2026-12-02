@@ -302,8 +302,8 @@ afterEach(() => { vi.restoreAllMocks(); });
  * curated = 37,388.
  * ORB-3260 added the five time-without-a-ticket tools inside the full
  * ceiling, none of them curated (`UNASSIGNED_TIME_CURATED` in toolset.ts is
- * empty, so the curated count stays at 36): 83 wire summaries in tool-docs.ts
- * SUMMARY_OVERRIDES and 22 parameter texts (the cursor, space, reason, lease,
+ * empty, so the curated count stays at 36): 82 wire summaries in tool-docs.ts
+ * SUMMARY_OVERRIDES and 24 parameter-text edit sites (the cursor, space, reason, lease,
  * claim, review, revision, OQL source and currency texts among them) name the
  * same thing in fewer words, each tool's full text kept in getToolDoc. Its
  * fix round added the list cursor and restored the key-change facts of

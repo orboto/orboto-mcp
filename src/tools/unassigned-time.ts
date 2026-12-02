@@ -89,7 +89,7 @@ export const assignTimeEntriesToolConfig = {
     to: z.string().optional(),
     cursor: z.string().optional(),
   }).shape,
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 };
 
 /** Up to `ASSIGN_TIME_ENTRIES_MAX` own unassigned entry ids of the window from `cursor`, each page no longer than what is still wanted, so `nextCursor` sits right after the last id (null when the window ends there). */

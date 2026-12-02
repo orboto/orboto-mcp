@@ -119,7 +119,7 @@ describe('ORB-3260 - unassigned time tools', () => {
   it('annotates each tool for its worst call', () => {
     expect(listUnassignedTimeToolConfig.annotations).toMatchObject({ readOnlyHint: true });
     expect(getUnassignedTimerToolConfig.annotations).toMatchObject({ readOnlyHint: true });
-    expect(assignTimeEntriesToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(assignTimeEntriesToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
     expect(logUnassignedTimeToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(unassignedTimerToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
   });
