@@ -62,12 +62,12 @@ export const workNextToolConfig = {
     agentTag: z.string().min(1).max(64).optional()
       .describe('Routing tag: `agent:<tag>` tickets first, foreign `agent:*` last but eligible.'),
     role: z.enum(WORK_ROLES).optional()
-      .describe('Default `implementation`; reserves only a ticket whose (ticket, role) lease is free.'),
+      .describe('Default `implementation`; skips a ticket whose role lease is taken.'),
     leaseSeconds: workLeaseSecondsParam,
     startTimer: workStartTimerParam,
     agentSessionToken: workAgentSessionTokenParam,
     resourceClaims: z.array(z.object(ResourceClaimShape)).max(50).optional()
-      .describe('Claims to acquire with the reservation; a ticket under a conflicting granted write claim is skipped.'),
+      .describe('Acquired with the reservation; a conflicting ticket is skipped.'),
     onConflict: z.enum(['reject', 'queue']).optional()
       .describe('Applies to the winning candidate\'s `resourceClaims`; default `reject`.'),
     peek: z.boolean().optional()

@@ -279,9 +279,9 @@ export const workSessionStartToolConfig = {
     startTimer: workStartTimerParam,
     agentSessionToken: workAgentSessionTokenParam,
     resourceClaims: z.array(z.object(ResourceClaimShape)).max(50).optional()
-      .describe('Atomic claims: path = repo-relative glob, named = exact id; overlapping writes conflict, reads never.'),
+      .describe('path = repo-relative glob, named = exact id; writes conflict.'),
     onConflict: z.enum(['reject', 'queue']).optional()
-      .describe('reject rolls back a new session on conflict; queue keeps it, and its waiting claims promote when clear.'),
+      .describe('reject rolls back on conflict; queue waits for the claims.'),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
 };

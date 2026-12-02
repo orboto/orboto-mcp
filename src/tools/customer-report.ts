@@ -37,7 +37,7 @@ export const customerReportToolConfig = {
     locale: z.enum(LOCALES).default('en'),
     priceMode: z.enum(['hours', 'money', 'lumpSum']).default('hours').describe('"money" needs budget:view.'),
     lumpSumAmount: z.number().nonnegative().optional().describe('Flat price for priceMode="lumpSum".'),
-    lumpSumCurrency: z.string().min(1).max(8).optional().describe('Currency for the lump sum (default EUR).'),
+    lumpSumCurrency: z.string().min(1).max(8).optional().describe('Default EUR.'),
     showAssigneeNames: z.boolean().optional().describe('Include assignee names (default off).'),
     showTicketKeys: z.boolean().optional().describe('Show ticket keys (default on).'),
     sections: z.object({

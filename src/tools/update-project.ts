@@ -23,9 +23,9 @@ export const updateProjectToolConfig = {
   inputSchema: z.object({
     projectKey: z.string().min(1).describe('Current project key.'),
     confirmProjectKey: z.string().min(1).optional()
-      .describe('Key change only: the CURRENT key as the user typed it; without it the key change is a dry run.'),
+      .describe('Key change only: the CURRENT key; without it a dry run.'),
     rewriteExistingTickets: z.boolean().optional()
-      .describe('Key change only: required with confirmProjectKey; true rewrites existing ticket, doc, milestone and space keys.'),
+      .describe('Key change only: true rewrites existing ticket, doc, milestone and space keys.'),
     patch: z.object({
       spec: ProjectSpecSettingsSchema.optional(),
       name: z.string().min(1).max(255).optional(),
@@ -40,7 +40,7 @@ export const updateProjectToolConfig = {
         .describe('Content language; null inherits workspace.'),
       noLaneReason: z.string().nullable().optional(),
       browserAllowedHosts: z.array(z.string().max(253)).max(50).optional()
-        .describe('Hosts its orboto browser sessions may act on beyond the default; replaces the list, [] clears.'),
+        .describe('Extra hosts for its browser sessions; replaces, [] clears.'),
     }).refine((p) => Object.keys(p).length > 0, { message: 'patch must include at least one field' }),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },

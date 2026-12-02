@@ -300,6 +300,14 @@ afterEach(() => { vi.restoreAllMocks(); });
  * tag, e.g. de." (+39) so a model sends a locale, not a language name:
  * full = 169,359 over HTTP and 169,399 on the stdio build, 1 char free;
  * curated = 37,388.
+ * ORB-3260 added the five time-without-a-ticket tools inside the full
+ * ceiling, two of them curated (its spec puts list and assign in the curated
+ * tier, so a person's agent sorts the time onto tickets; the curated count
+ * ceiling is 38 from 36): 83 wire summaries in tool-docs.ts SUMMARY_OVERRIDES
+ * and 22 parameter texts (the cursor, space, reason, lease, claim, review,
+ * revision, OQL source and currency texts among them) name the same thing in
+ * fewer words, each tool's full text kept in getToolDoc: full = 169,320 over
+ * HTTP and 169,360 on the stdio build, 40 chars free; curated = 38,303.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */
@@ -366,7 +374,7 @@ describe('ORB-1521 - eager-load manifest size', () => {
   it('curated manifest stays under the ratchet ceiling', async () => {
     const { count, chars } = await measuredManifest();
     console.log(`[manifest-size] curated: ${count} tools, ${chars} chars (~${estTokens(chars)} tokens)`);
-    expect(count).toBeLessThanOrEqual(36);
+    expect(count).toBeLessThanOrEqual(38);
     expect(chars).toBeLessThanOrEqual(CURATED_MAX_CHARS);
     expect(estTokens(chars)).toBeLessThanOrEqual(CURATED_SCHEMA_MAX_TOKENS);
   });

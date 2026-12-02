@@ -15,15 +15,15 @@ export const SUMMARY_MAX_CHARS = 220;
  */
 const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_create_full_backup:
-    'Start a full backup job; poll it with orboto_list_backups.',
+    'Start a full backup job.',
   orboto_get_ticket:
     'Fetch a ticket by key: fields, checklists, comments.',
   orboto_requirements_spec:
-    'Requirements spec of a project or milestone from its tickets.',
+    'Requirements spec from a project\'s tickets.',
   orboto_update_doc_space:
-    'Update a doc space: name, description, icon, project, access.',
+    'Name, description, icon, project, access.',
   orboto_search_docs:
-    'Full-text doc/wiki search with snippets, by space or project.',
+    'Full-text doc search with snippets.',
   orboto_critical_path:
     'Blocking dependency chain of a project or milestone.',
   /** ORB-2237 - shortened summaries that pay for `orboto_feedback_reply`; each tool's full text stays in `getToolDoc`. */
@@ -34,59 +34,59 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_get_doc:
     'A doc\'s Markdown content plus its backlinks.',
   orboto_primer_fact_list:
-    'Structured project facts feeding the AI primer.',
+    'Project facts feeding the AI primer.',
   orboto_bulk_move_tickets:
     'Move every matching ticket to the same status category.',
   orboto_resolve_doc_smart_links:
-    'Resolve doc, ticket, milestone and project smart links.',
+    'Resolve smart links to their entities.',
   orboto_admin_translation_revert:
-    'Restore the pre-translation title and description.',
+    'Restore the pre-translation text.',
   /** ORB-3078 - shortened summaries that pay for `orboto_credential_agent_access`; each tool's full text stays in `getToolDoc`. */
   orboto_browser_standing_allows:
     'List or revoke a browser session\'s standing allows.',
   orboto_admin_api_key_revoke:
-    'Revoke an account\'s API key by id (admin:users:write).',
+    'Revoke an account\'s API key by id.',
   orboto_delete_ticket:
     'DESTRUCTIVE, IRREVERSIBLE hard-delete of a ticket and its history.',
   orboto_lane_rereview:
     'Ask a review lane to review a ticket\'s delivery again.',
   orboto_browser_grants:
-    'Lend your paired browser to an agent account you own; list, revoke.',
+    'Lend your paired browser to your agent; list, revoke.',
   orboto_wiki_plan_update:
-    'Plan wiki page operations for an instruction WITHOUT writing.',
+    'Plan wiki page edits WITHOUT writing.',
   orboto_session_digest:
-    'What this session (or sessionId) did: tickets, commits, receipts, claims, mail.',
+    'What a session did: tickets, commits, receipts, claims, mail.',
   orboto_set_raci:
     'Set a person\'s RACI role on a ticket.',
   orboto_primer_fact_supersede:
-    'Replace a wrong fact by id; the old one stays in its history.',
+    'Replace a wrong fact; the old one stays in history.',
   orboto_review_policy_check:
     'Read a ticket\'s review policy BEFORE spawning a review.',
   orboto_get_attachment:
     'Fetch an attachment\'s content by id.',
   orboto_admin_api_key_list:
-    'Every API key: owner, prefix, use, expiry, flags (admin:audit:read).',
+    'Every API key with owner, prefix, use and expiry.',
   orboto_list_ticket_statuses:
-    'The project\'s workflow statuses, category and order.',
+    'A project\'s workflow statuses.',
   orboto_get_audit_log:
-    'Recent audit events: admin, role, deletion, federation.',
+    'Recent audit events.',
   orboto_primer_fact_history:
-    'A fact and the versions it replaced, newest first.',
+    'A fact and the versions it replaced.',
   orboto_wiki_ingest_url:
-    'Fetch a public URL as Markdown into a SOURCE doc of the space.',
+    'A public URL as a SOURCE doc of the space.',
   /** ORB-3117 - shortened summaries that pay for `orboto_ai_reviewer`; each tool's full text stays in `getToolDoc`. */
   orboto_credential_agent_access:
-    'Agents that may reveal a credential: entries, candidates, q by name or e-mail.',
+    'Agents that may reveal a credential, and candidates.',
   orboto_ci_status:
     'CI runs of a commit, branch, tag or PR.',
   orboto_ingest_file:
     'Upload a PDF, DOCX, Markdown or text file into `spaceId`.',
   orboto_update_company_closure:
-    'Update a workspace-wide closure (offsite, shutdown).',
+    'Update a workspace-wide closure.',
   orboto_reset_agent_instruction:
-    'Restore a seeded rule block (builtinKey) to its shipped text.',
+    'Restore a seeded rule block to its shipped text.',
   orboto_close_milestone:
-    'Close a milestone as completed or archived.',
+    'As completed or archived.',
   orboto_secret_exposures:
     'Secret guard incidents: masked preview, what to rotate.',
   orboto_upload_link:
@@ -94,19 +94,19 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_ingest_url:
     'Store a public URL as a Markdown doc in `spaceId`.',
   orboto_work_session_claims_add:
-    'Add resource claims to your session; lease and timer stay.',
+    'Add resource claims to your session.',
   orboto_wiki_save_answer:
-    'Save an orboto_wiki_ask answer as a wiki page with citations.',
+    'Save a wiki answer as a page with citations.',
   orboto_unclaim:
     'Unassign yourself; the ticket goes back to `todo`.',
   orboto_primer_fact_add:
     'Record a project fact with evidence.',
   orboto_edit_doc:
-    'Change a doc by exact string replacement; send only the diff.',
+    'Exact string replacements in a doc.',
   orboto_project_readiness:
     'Setup checks before autonomous work, with fixes.',
   orboto_review_approval_record:
-    'Record your review verdict against an orboto_review_fingerprint.',
+    'Record your verdict on a review fingerprint.',
   /** ORB-3147 - shorter summaries that keep the manifest clear of its ceiling; each tool's full text stays in `getToolDoc`. */
   orboto_import_cancel:
     'Cancel an import staging or a staged import.',
@@ -115,17 +115,17 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_bulk_assign_tickets:
     'Add `assigneeEmail` to every ticket in `ticketKeys` or `query`.',
   orboto_wiki_apply_plan:
-    'Commit an orboto_wiki_plan_update plan.',
+    'Commit a planned wiki update.',
   orboto_ask_docs:
-    'Ask the wiki through the workspace RAG pipeline.',
+    'Ask the wiki through RAG.',
   orboto_move_doc:
     'Reparent, reorder or move a doc into another space.',
   orboto_delete_doc_comment:
     'DESTRUCTIVE - deletes a doc comment and every reply under it.',
   orboto_work_sessions:
-    'Visible work leases and spec tasks awaiting ticket replies.',
+    'Visible work leases and pending spec tasks.',
   orboto_admin_translation_list:
-    'Tickets the AI auto-translate rewrote, newest first.',
+    'Tickets the AI auto-translate rewrote.',
   orboto_delete_doc_attachment:
     'DESTRUCTIVE - deletes a doc attachment and its stored file.',
   orboto_update_comment:
@@ -135,11 +135,11 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_agent_wakes:
     'Who woke this account\'s sessions and at what cost.',
   orboto_list_approvals:
-    'A ticket\'s sign-off requests, the gates on transitions.',
+    'A ticket\'s sign-off requests.',
   orboto_review_fingerprint:
-    'Hash the exact submitted diff server-side.',
+    'Hash the submitted diff server-side.',
   orboto_list_backups:
-    'Recent backup runs; download with orboto_download_backup.',
+    'Recent backup runs.',
   orboto_bulk_patch_tickets:
     'PATCH many tickets (keys or query) at once.',
   orboto_list_agent_instructions:
@@ -159,9 +159,9 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_bulk_comment_tickets:
     'Comment on every ticket in `ticketKeys` or `query`.',
   orboto_rule_proposal_accept:
-    'Adopt a rule candidate or proposal, as proposed or edited.',
+    'Adopt a rule proposal, as is or edited.',
   orboto_list_docs_in_space:
-    'A space\'s doc pages, flat; `parentDocId` rebuilds the tree.',
+    'A space\'s doc pages, flat.',
   orboto_raci:
     'A project\'s RACI matrix.',
   orboto_bulk_close_tickets:
@@ -172,27 +172,27 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_remove_cross_project_link:
     'DESTRUCTIVE - drops a cross-project link between two tickets.',
   orboto_archive_project:
-    'Archive a project: out of rotation, no data deleted.',
+    'Out of rotation, no data deleted.',
   orboto_list_doc_comments:
-    'A doc\'s comments, oldest first, so replies read top-down.',
+    'A doc\'s comments, oldest first.',
   orboto_list_cross_project_links:
-    'A ticket\'s cross-project links, outgoing and incoming.',
+    'A ticket\'s cross-project links, both ways.',
   orboto_admin_agent_drift_list:
-    'Agent drift events, newest first, with aggregate metrics.',
+    'Agent drift events with aggregate metrics.',
   orboto_list_ticket_attachments:
-    'A ticket\'s attachments, newest first, with download URLs.',
+    'A ticket\'s attachments with download URLs.',
   orboto_remove_ticket_dependency:
     'Drop the edge from `ticketKey` to `dependsOnKey`.',
   orboto_download_backup:
-    'Download a backup run by id as a base64 resource.',
+    'A backup run as a base64 resource.',
   orboto_api_call:
     'Escape hatch: one REST request to an endpoint without a named tool.',
   orboto_agent_heartbeat:
     'Register or refresh this agent\'s presence and status.',
   orboto_update_public_holiday:
-    'Fix a public holiday\'s name or date; its id stays.',
+    'Fix a public holiday\'s name or date.',
   orboto_list_labels:
-    'The project\'s label catalogue: `{id, name, color}`.',
+    'The project\'s labels.',
   orboto_list_tickets:
     'A project\'s tickets by status, milestone or assignee.',
   orboto_query:
@@ -200,17 +200,17 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_update_cross_project_link:
     'Toggle statusSyncEnabled on a cross-project link.',
   orboto_customer_report:
-    'The customer-facing project report as Markdown.',
+    'The customer project report as Markdown.',
   orboto_portfolio_summary:
-    'Portfolio / program-level cross-project rollup.',
+    'Cross-project rollup.',
   orboto_whoami:
     'The user of this server\'s API key.',
   orboto_personal_fact_list:
-    'Your personal primer facts (AI preferences).',
+    'Your personal primer facts.',
   orboto_get_checklists:
-    'A ticket\'s checklists with per-item completion.',
+    'A ticket\'s checklists.',
   orboto_response_expand:
-    'Content a previous tool response omitted.',
+    'What a previous response omitted.',
   orboto_wiki_flag_stale:
     'Set or clear a page\'s "may be outdated" flag.',
   orboto_get_project:
@@ -220,7 +220,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_export_doc_pdf:
     'A doc as PDF, a base64 resource attachment.',
   orboto_list_doc_attachments:
-    'A doc\'s attachments, newest first, with download URLs.',
+    'A doc\'s attachments with download URLs.',
   /** ORB-3188 - shorter wire summaries that buy the room of `orboto_design` (concept ORB-D205, 8.3), shortened again for the `decision` ticket type (ORB-3399); each full text stays in `getToolDoc`. */
   orboto_lane_stop:
     'Stop a lane now: interrupts the turn, releases the work session; paused until resume.',
@@ -239,25 +239,82 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_ai_usage:
     'AI calls, tokens and errors over a date range.',
   orboto_rule_proposal_reject:
-    'Dismiss a candidate or reject a proposal, with a reason.',
+    'Reject a rule proposal, with a reason.',
   orboto_message_work:
-    'List, inspect or mutate durable message work.',
+    'List, inspect or mutate message work.',
   orboto_knowledge_ask:
-    'Ask the project and Operations wikis before a person; cite docs by key.',
+    'Ask the wikis before a person; cite docs by key.',
   orboto_import_numbering:
-    'A staged import\'s kept and renumbered numbers.',
+    'A staged import\'s renumbered numbers.',
   /** ORB-3206 - shorter summaries that pay for `from` and the dry-run sentence of `orboto_import_char_refs`; each tool's full text stays in `getToolDoc`. */
   orboto_knowledge_add:
-    'File a durable fact in a project wiki (projectKey) or the Operations wiki, not just locally.',
+    'File a durable fact in a project or the Operations wiki.',
   orboto_who:
     'Live agent sessions and their role addresses (integrator@KEY).',
   orboto_edit_doc_section:
-    'Change a doc section by heading; send only that section.',
+    'Replace one doc section by heading.',
   /** ORB-3258 - shorter wire summaries that pay for `orboto_own_agents`; each tool's full text stays in `getToolDoc`. */
   orboto_search:
     'Search tickets, comments and docs; `types` adds more kinds.',
   orboto_work_next:
     'Reserve the next ready ticket of a project for a role.',
+  /** ORB-3260 - shorter wire summaries that pay for the five time-without-a-ticket tools; each tool's full text stays in `getToolDoc`. */
+  orboto_admin_user_access:
+    'Access email to accounts, or a reset link to one.',
+  orboto_update_absence:
+    'Edit your absence request before review.',
+  orboto_primer_fact_verify:
+    'Pin or unpin a fact.',
+  orboto_admin_agent_drift_resolve:
+    'Mark an agent drift event handled.',
+  orboto_update_check:
+    'A checklist item\'s text, assignee or due date.',
+  orboto_knowledge_find:
+    'Wiki pages that answer a task.',
+  orboto_free_busy:
+    'Free/busy capacity of users.',
+  orboto_ci_artifacts:
+    'A CI run\'s artifacts.',
+  orboto_update_agent_instruction:
+    'Patch a rule block.',
+  orboto_list_ticket_schedules:
+    'Working sessions scheduled on a ticket.',
+  orboto_ai_reviewer:
+    'Effective AI reviewer per feature and why.',
+  orboto_my_tickets:
+    'Your assigned tickets, by status category.',
+  orboto_get_milestone:
+    'Metadata and ticket count per status.',
+  orboto_embedding_status:
+    'AI search embedding diagnostics.',
+  orboto_create_project:
+    'Create a project.',
+  orboto_list_doc_revisions:
+    'A doc\'s saved revisions.',
+  orboto_get_doc_revision:
+    'One saved revision in full.',
+  orboto_assign:
+    'Add a project member as an assignee.',
+  orboto_remove_check:
+    'Delete a checklist item.',
+  orboto_update_milestone:
+    'Patch a milestone\'s fields.',
+  orboto_label_ticket:
+    'Attach an existing label by name.',
+  orboto_export_doc_md:
+    'The doc body as Markdown.',
+  orboto_new_checklist:
+    'A new checklist on a ticket.',
+  orboto_trigger_backup:
+    'Trigger a backup job by name.',
+  orboto_get_project_primer:
+    'The project\'s session primer.',
+  orboto_wiki_lint:
+    'Find inconsistencies in a wiki space.',
+  orboto_list_milestones:
+    'A project\'s milestones, newest first.',
+  orboto_duplicate_doc_space:
+    'Fork a doc space with its doc tree.',
 };
 
 /** Runtime registry: tool name -> full guidance text, captured at

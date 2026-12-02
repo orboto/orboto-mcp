@@ -1,0 +1,107 @@
+/**
+ * ORB-3260 - the time-without-a-ticket tools: request shapes, the toolset split (list and assign curated, the writes full only) and the mirrors
+ * of the shared-schema shapes.
+ */
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OrbotoClient } from '../orboto-client.js';
+import { CURATED_TOOLS, MINIMAL_TOOLS } from '../toolset.js';
+import {
+  ASSIGN_TIME_ENTRIES_MAX, UNASSIGNED_TIME_ENTRY_KEYS, UNASSIGNED_TIMER_KEYS,
+  assignTimeEntriesToolConfig, getUnassignedTimerToolConfig, listUnassignedTimeToolConfig, logUnassignedTimeToolConfig, unassignedTimerToolConfig,
+  makeAssignTimeEntriesHandler, makeGetUnassignedTimerHandler, makeListUnassignedTimeHandler, makeLogUnassignedTimeHandler, makeUnassignedTimerHandler,
+} from './unassigned-time.js';
+
+beforeEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); });
+
+function stub(responses: unknown[]) {
+  const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    calls.push({ url: url.toString(), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined });
+    if (responses.length === 0) throw new Error(`unexpected fetch ${url.toString()}`);
+    const json = responses.shift();
+    return { ok: true, status: 200, statusText: 'OK', json: async () => json, text: async () => JSON.stringify(json) } as unknown as Response;
+  });
+  return calls;
+}
+
+const client = new OrbotoClient({ baseUrl: 'https://orboto.example.com', apiKey: 'orb_x' });
+const ENTRY = { id: '11111111-1111-4111-8111-111111111111', userId: 'u1', durationMinutes: 30, loggedAt: '2026-06-10T09:00:00Z', description: 'reading', timesheetId: null, source: 'manual' };
+const PROJ = { id: 'p1', key: 'ACME', name: 'Acme', description: null, status: 'active' };
+const TICKET = { id: 't1', projectId: 'p1', ticketKey: 'ACME-1', title: 'Bug' };
+
+describe('ORB-3260 - unassigned time tools', () => {
+  it('lists the caller\'s own entries, or another person\'s through the users route', async () => {
+    const calls = stub([{ items: [ENTRY], nextCursor: null, totalMinutes: 30 }, { items: [], nextCursor: null, totalMinutes: 0 }]);
+    const own = await makeListUnassignedTimeHandler(client)({ from: '2026-06-01', to: '2026-06-30' });
+    expect(calls[0].url).toBe('https://orboto.example.com/time-entries/unassigned?from=2026-06-01&to=2026-06-30&limit=200');
+    expect(own.structuredContent).toMatchObject({ totalMinutes: 30, entries: [ENTRY] });
+    await makeListUnassignedTimeHandler(client)({ userId: '22222222-2222-4222-8222-222222222222' });
+    expect(calls[1].url).toBe('https://orboto.example.com/users/22222222-2222-4222-8222-222222222222/time-entries/unassigned?limit=200');
+  });
+
+  it('assigns the given entries to the ticket and reports each failure', async () => {
+    const calls = stub([[PROJ], TICKET, { results: [{ id: ENTRY.id, ok: true }, { id: 'x', ok: false, error: 'errors.time.day_locked' }], assigned: 1 }]);
+    const out = await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', entryIds: [ENTRY.id, 'x'] });
+    const post = calls.find((c) => c.method === 'POST')!;
+    expect(post.url).toBe('https://orboto.example.com/time-entries/assign');
+    expect(post.body).toEqual({ entryIds: [ENTRY.id, 'x'], ticketId: 't1' });
+    expect((out.content[0] as { text: string }).text).toContain('errors.time.day_locked');
+  });
+
+  it('all=true collects the caller\'s own entries of the window first', async () => {
+    const calls = stub([[PROJ], TICKET, { items: [ENTRY], nextCursor: null, totalMinutes: 30 }, { results: [{ id: ENTRY.id, ok: true }], assigned: 1 }]);
+    await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', all: true, from: '2026-06-01', to: '2026-06-30' });
+    expect(calls.some((c) => c.url === 'https://orboto.example.com/time-entries/unassigned?from=2026-06-01&to=2026-06-30&limit=200')).toBe(true);
+    expect(calls.at(-1)!.body).toEqual({ entryIds: [ENTRY.id], ticketId: 't1' });
+  });
+
+  it('logs one entry, or the same entry on several days through the bulk route without a ticket', async () => {
+    const calls = stub([ENTRY, { unassignedEntries: [ENTRY, ENTRY], totalMinutes: 60 }]);
+    await makeLogUnassignedTimeHandler(client)({ durationMinutes: 30, description: 'reading' });
+    expect([calls[0].url, calls[0].body]).toEqual(['https://orboto.example.com/time-entries/unassigned', { durationMinutes: 30, description: 'reading' }]);
+    await makeLogUnassignedTimeHandler(client)({ durationMinutes: 30, dates: ['2026-06-01', '2026-06-02'] });
+    expect([calls[1].url, calls[1].body]).toEqual(['https://orboto.example.com/time-entries/bulk', { template: { durationMinutes: 30 }, dates: ['2026-06-01', '2026-06-02'] }]);
+  });
+
+  it('reads and drives the ticketless timer', async () => {
+    const timer = { id: 't', userId: 'u1', startedAt: '2026-06-10T09:00:00Z', pausedAt: null, accumulatedSeconds: 0, description: null };
+    const calls = stub([null, timer, { durationMinutes: 12, stopped: true, entry: ENTRY }]);
+    expect((await makeGetUnassignedTimerHandler(client)()).structuredContent).toEqual({ timer: null });
+    await makeUnassignedTimerHandler(client)({ action: 'start', replace: true });
+    expect([calls[1].url, calls[1].body]).toEqual(['https://orboto.example.com/time/unassigned-timer/start', { replace: true }]);
+    const stopped = await makeUnassignedTimerHandler(client)({ action: 'stop' });
+    expect((stopped.content[0] as { text: string }).text).toContain('logged 12 min without a ticket');
+  });
+
+  it('puts list and assign in curated and keeps the writes agents are refused in full only', () => {
+    expect(CURATED_TOOLS.has('orboto_list_unassigned_time')).toBe(true);
+    expect(CURATED_TOOLS.has('orboto_assign_time_entries')).toBe(true);
+    for (const name of ['orboto_log_unassigned_time', 'orboto_get_unassigned_timer', 'orboto_unassigned_timer']) {
+      expect(CURATED_TOOLS.has(name)).toBe(false);
+      expect(MINIMAL_TOOLS.has(name)).toBe(false);
+    }
+  });
+
+  it('annotates each tool for its worst call', () => {
+    expect(listUnassignedTimeToolConfig.annotations).toMatchObject({ readOnlyHint: true });
+    expect(getUnassignedTimerToolConfig.annotations).toMatchObject({ readOnlyHint: true });
+    expect(assignTimeEntriesToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(logUnassignedTimeToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(unassignedTimerToolConfig.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+  });
+
+  it('mirrors the shared-schema shapes and the assign cap', () => {
+    const activity = readFileSync(new URL('../../../../packages/shared-schema/src/activity.ts', import.meta.url), 'utf8');
+    const shapeKeys = (name: string) => {
+      const start = activity.indexOf(`export const ${name} = typedIO(z.object({`);
+      const body = activity.slice(start, activity.indexOf('}));', start));
+      return [...body.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
+    };
+    expect(shapeKeys('UnassignedTimeEntrySchema')).toEqual([...UNASSIGNED_TIME_ENTRY_KEYS]);
+    expect(shapeKeys('UnassignedTimerSchema')).toEqual([...UNASSIGNED_TIMER_KEYS]);
+    const bodies = readFileSync(new URL('../../../../packages/shared-schema/src/unassigned-time.ts', import.meta.url), 'utf8');
+    expect(bodies).toContain(`export const ASSIGN_TIME_ENTRIES_MAX = ${ASSIGN_TIME_ENTRIES_MAX};`);
+  });
+});

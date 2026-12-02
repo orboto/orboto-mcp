@@ -75,6 +75,8 @@ export const CURATED_TOOLS: ReadonlySet<string> = new Set([
   'orboto_timer_start',     // 34
   'orboto_timer_stop',      // 772
   'orboto_log_time',        // 130
+  'orboto_list_unassigned_time', // ORB-3260 - a person's agent sorts the time they logged without a ticket onto tickets
+  'orboto_assign_time_entries',  // ORB-3260 - the write half of that sort; logging unassigned time stays in full (agents get 403)
   'orboto_messages',
   'orboto_agent_notify',
   'orboto_agent_broadcast',

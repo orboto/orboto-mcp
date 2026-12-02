@@ -20,7 +20,7 @@ interface LaneRow {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LANE_PARAM = 'Lane name (any case) or UUID.';
-const REASON_PARAM = 'Why (audited).';
+const REASON_PARAM = 'Audited.';
 const LIST_LANES_LIMIT = 20;
 
 export const laneControlToolConfig = {

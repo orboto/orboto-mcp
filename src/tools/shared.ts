@@ -19,13 +19,13 @@ export const SEMANTIC_DEGRADED_LINE = 'semantic search unavailable, showing full
 
 /** ORB-2799, ORB-2871 - one wording for the parameter texts many tools repeat; every character counts in the full manifest ratchet. */
 export const DOC_ID_PARAM = 'UUID or key.';
-export const CURSOR_PARAM = 'Previous nextCursor.';
+export const CURSOR_PARAM = 'nextCursor.';
 export const MILESTONE_REF_PARAM = 'Key ("ORB-M3"), name or UUID.';
 export const SPACE_REF_PARAM = 'Space key (e.g. ORB-S1), name or UUID.';
-export const SPACE_UUID_PARAM = 'Space UUID (orboto_list_doc_spaces).';
+export const SPACE_UUID_PARAM = 'Space UUID.';
 export const PARENT_DOC_PARAM = 'Nest under this doc.';
 export const EMOJI_PARAM = 'Single emoji.';
-export const OVERSIZE_REASON_PARAM = 'Why (audited).';
+export const OVERSIZE_REASON_PARAM = 'Audited.';
 
 export interface AskTimings { totalMs: number; retrievalMs: number; modelMs: number; reviewMs: number }
 

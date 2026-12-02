@@ -183,6 +183,13 @@ import {
   deleteTimeEntryToolConfig, makeDeleteTimeEntryHandler,
 } from './tools/time-writes.js';
 import {
+  listUnassignedTimeToolConfig, makeListUnassignedTimeHandler,
+  assignTimeEntriesToolConfig, makeAssignTimeEntriesHandler,
+  logUnassignedTimeToolConfig, makeLogUnassignedTimeHandler,
+  getUnassignedTimerToolConfig, makeGetUnassignedTimerHandler,
+  unassignedTimerToolConfig, makeUnassignedTimerHandler,
+} from './tools/unassigned-time.js';
+import {
   listTicketSchedulesToolConfig, makeListTicketSchedulesHandler,
   scheduleTicketSessionToolConfig, makeScheduleTicketSessionHandler,
   cancelTicketSessionToolConfig, makeCancelTicketSessionHandler,
@@ -608,6 +615,11 @@ export async function buildOrbotoMcpServer(opts: BuildServerOptions): Promise<Mc
   reg('orboto_list_time_entries', listTimeEntriesToolConfig, makeListTimeEntriesHandler(client));
   reg('orboto_edit_time_entry', editTimeEntryToolConfig, makeEditTimeEntryHandler(client));
   reg('orboto_delete_time_entry', deleteTimeEntryToolConfig, makeDeleteTimeEntryHandler(client));
+  reg('orboto_list_unassigned_time', listUnassignedTimeToolConfig, makeListUnassignedTimeHandler(client));
+  reg('orboto_assign_time_entries', assignTimeEntriesToolConfig, makeAssignTimeEntriesHandler(client));
+  reg('orboto_log_unassigned_time', logUnassignedTimeToolConfig, makeLogUnassignedTimeHandler(client));
+  reg('orboto_get_unassigned_timer', getUnassignedTimerToolConfig, makeGetUnassignedTimerHandler(client));
+  reg('orboto_unassigned_timer', unassignedTimerToolConfig, makeUnassignedTimerHandler(client));
 
   reg('orboto_list_ticket_schedules', listTicketSchedulesToolConfig, makeListTicketSchedulesHandler(client));
   reg('orboto_schedule_ticket_session', scheduleTicketSessionToolConfig, makeScheduleTicketSessionHandler(client));

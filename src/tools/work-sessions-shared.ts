@@ -80,7 +80,7 @@ export const ResourceClaimShape = {
 export const WORK_SESSION_ID_PARAM = 'From orboto_work_session_start.';
 export const WORK_ROLES = ['implementation', 'review', 'preflight', 'integration', 'spec'] as const;
 export const workLeaseSecondsParam = z.number().int().min(60).max(86_400).optional()
-  .describe('Seconds without renewal; default 900.');
+  .describe('Seconds; default 900.');
 export const workStartTimerParam = z.boolean().optional().describe('Default: true for implementation.');
 export const workAgentSessionTokenParam = z.string().optional().describe('Default this connection\'s.');
 export const workOverrideParam = z.boolean().optional().describe('Bypass the spec gate; reason required. Never epics.');
@@ -88,8 +88,8 @@ export const workTakeoverParam = z.boolean().optional().describe('Displace the l
 export const workStartRoleParam = z.enum(WORK_ROLES).optional()
   .describe('Default implementation; others attach, no reassignment; spec needs the bot spec tag.');
 export const workVerificationParam = z.object({
-  reviewOfSessionId: z.guid().optional().describe('Independent implementation session this review examined.'),
-  reviewVerdict: z.enum(['approved', 'rework']).optional().describe('Review outcome with reviewOfSessionId; never inferred from ticket status.'),
+  reviewOfSessionId: z.guid().optional().describe('The implementation session reviewed.'),
+  reviewVerdict: z.enum(['approved', 'rework']).optional().describe('Review outcome with reviewOfSessionId.'),
   build: z.boolean().optional(),
   tests: z.boolean().optional(),
   lint: z.boolean().optional(),
