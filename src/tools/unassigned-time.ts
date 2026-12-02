@@ -32,10 +32,6 @@ export const UNASSIGNED_TIME_ENTRY_KEYS = ['id', 'userId', 'durationMinutes', 'l
 export const UNASSIGNED_TIMER_KEYS = ['id', 'userId', 'startedAt', 'pausedAt', 'accumulatedSeconds', 'description'] as const;
 /** Mirrors `ASSIGN_TIME_ENTRIES_MAX` of shared-schema. */
 export const ASSIGN_TIME_ENTRIES_MAX = 500;
-/** Mirrors `UNASSIGNED_WINDOW_MAX` of shared-schema: the most entries one `all` call assigns. */
-export const UNASSIGNED_WINDOW_MAX = 10_000;
-/** The refused entries an assign answer lists; `failedCount` counts all. */
-const FAILED_LISTED = 50;
 
 interface UnassignedPage { items: UnassignedTimeEntry[]; nextCursor: string | null; totalMinutes: number }
 interface AssignResult { results: Array<{ id: string; ok: boolean; error?: string }>; assigned: number }
@@ -82,54 +78,48 @@ export function makeListUnassignedTimeHandler(client: OrbotoClient) {
 }
 
 export const assignTimeEntriesToolConfig = {
-  title: 'Assign time to a ticket',
+  title: 'Assign time',
   description:
-    'Assign unassigned time to a ticket. Each entry on its own: pass `entryIds`, or `all: true` with `from`/`to` (YYYY-MM-DD) for every own unassigned entry in that window. You need time:log on the ticket\'s active project; the person who logged each entry needs it too and an open day (an approved timesheet locks it). Assigning another person\'s entry needs a super-admin or timesheet approver. Answers the count and the refused entries with error keys (errors.time.entry_not_found, errors.time.forbidden_destination, errors.time.owner_no_access, errors.time.day_locked); `all` pages up to 10000.',
+    'Assign time to a ticket. Each entry on its own: `entryIds` (max 500), or `all: true` with `from`/`to` (YYYY-MM-DD) for your own entries of that window, 500 per call from `cursor`; `nextCursor` continues behind them. You need time:log on the ticket\'s active project; the person who logged each entry too, on an open day (an approved timesheet locks it). Another person\'s entry needs a super-admin or timesheet approver. Answers the count and each entry\'s result with its error key (errors.time.entry_not_found, forbidden_destination, owner_no_access, day_locked, errors.common.retry_conflict).',
   inputSchema: z.object({
     ticketKey: z.string(),
     entryIds: z.array(z.string()).max(ASSIGN_TIME_ENTRIES_MAX).optional(),
     all: z.boolean().optional(),
     from: z.string().optional(),
     to: z.string().optional(),
+    cursor: z.string().optional(),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 };
 
-/** Every own unassigned entry id in the window, page by page, up to `UNASSIGNED_WINDOW_MAX`; `more` says the window holds further ones. */
-async function ownEntryIds(client: OrbotoClient, from?: string, to?: string): Promise<{ ids: string[]; more: boolean }> {
+/** Up to `ASSIGN_TIME_ENTRIES_MAX` own unassigned entry ids of the window from `cursor`, each page no longer than what is still wanted, so `nextCursor` sits right after the last id (null when the window ends there). */
+async function ownEntryStretch(client: OrbotoClient, from?: string, to?: string, cursor?: string): Promise<{ ids: string[]; nextCursor: string | null }> {
   const ids: string[] = [];
-  let cursor: string | undefined;
+  let next: string | null = cursor ?? null;
   do {
-    const page = await client.get<UnassignedPage>(`/time-entries/unassigned?${query({ from, to, limit: 200, cursor })}`);
+    const page: UnassignedPage = await client.get<UnassignedPage>(`/time-entries/unassigned?${query({ from, to, limit: Math.min(200, ASSIGN_TIME_ENTRIES_MAX - ids.length), cursor: next ?? undefined })}`);
     ids.push(...page.items.map((e) => e.id));
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor && ids.length < UNASSIGNED_WINDOW_MAX);
-  return { ids: ids.slice(0, UNASSIGNED_WINDOW_MAX), more: !!cursor || ids.length > UNASSIGNED_WINDOW_MAX };
+    next = page.nextCursor;
+  } while (next && ids.length < ASSIGN_TIME_ENTRIES_MAX);
+  return { ids, nextCursor: next };
 }
 
 export function makeAssignTimeEntriesHandler(client: OrbotoClient) {
-  return async ({ ticketKey, entryIds, all, from, to }: { ticketKey: string; entryIds?: string[]; all?: boolean; from?: string; to?: string }): Promise<CallToolResult> => {
+  return async ({ ticketKey, entryIds, all, from, to, cursor }: { ticketKey: string; entryIds?: string[]; all?: boolean; from?: string; to?: string; cursor?: string }): Promise<CallToolResult> => {
     if (!all && (!entryIds || entryIds.length === 0)) throw new Error('Pass entryIds, or all=true with from/to.');
     const ticket = await resolveTicketByKey(client, ticketKey);
-    const { ids, more } = all ? await ownEntryIds(client, from, to) : { ids: entryIds!, more: false };
+    const { ids, nextCursor } = all ? await ownEntryStretch(client, from, to, cursor) : { ids: entryIds!, nextCursor: null };
     if (ids.length === 0) {
-      return { content: [{ type: 'text', text: 'No unassigned time entries to assign.' }], structuredContent: { ticketKey: ticket.ticketKey, assigned: 0, attempted: 0, failed: [], failedCount: 0, more: false } };
+      return { content: [{ type: 'text', text: 'No unassigned time entries to assign.' }], structuredContent: { ticketKey: ticket.ticketKey, assigned: 0, results: [], nextCursor: null } };
     }
-    let assigned = 0;
-    const failed: AssignResult['results'] = [];
-    for (let start = 0; start < ids.length; start += ASSIGN_TIME_ENTRIES_MAX) {
-      const out = await client.post<AssignResult>('/time-entries/assign', { entryIds: ids.slice(start, start + ASSIGN_TIME_ENTRIES_MAX), ticketId: ticket.id });
-      assigned += out.assigned;
-      failed.push(...out.results.filter((r) => !r.ok));
-    }
-    const listed = failed.slice(0, FAILED_LISTED);
+    const out = await client.post<AssignResult>('/time-entries/assign', { entryIds: ids, ticketId: ticket.id });
+    const refused = out.results.filter((r) => !r.ok);
     const lines = [
-      `Assigned ${assigned} of ${ids.length} to [${ticket.ticketKey}].`,
-      ...listed.map((r) => `- ${r.id}: ${r.error}`),
-      ...(failed.length > listed.length ? [`- and ${failed.length - listed.length} more refused`] : []),
-      ...(more ? [`More than ${UNASSIGNED_WINDOW_MAX} entries in the window: call again for the rest.`] : []),
+      `Assigned ${out.assigned} of ${ids.length} to [${ticket.ticketKey}].`,
+      ...refused.map((r) => `- ${r.id}: ${r.error}`),
+      ...(nextCursor ? [`More in the window: call again with cursor ${nextCursor}.`] : []),
     ];
-    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { ticketKey: ticket.ticketKey, assigned, attempted: ids.length, failed: listed, failedCount: failed.length, more } };
+    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { ticketKey: ticket.ticketKey, assigned: out.assigned, results: out.results, nextCursor } };
   };
 }
 
@@ -170,7 +160,7 @@ export function makeLogUnassignedTimeHandler(client: OrbotoClient) {
 
 export const getUnassignedTimerToolConfig = {
   title: 'Get the ticketless timer',
-  description: 'Your timer without a ticket, or null. Started, paused, accumulated seconds and note; orboto_get_timer never answers it.',
+  description: 'Your ticketless timer, or null. Started, paused, accumulated seconds and note; orboto_get_timer never answers it.',
   inputSchema: z.object({}).shape,
   annotations: { readOnlyHint: true },
 };

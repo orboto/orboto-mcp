@@ -309,6 +309,10 @@ afterEach(() => { vi.restoreAllMocks(); });
  * fix round added the list cursor and restored the key-change facts of
  * `orboto_update_project`: full = 169,359 over HTTP and 169,399 on the stdio
  * build, 1 char free; curated = 37,323.
+ * ORB-3260 fix round 2 gave `orboto_assign_time_entries` a `cursor` (+26) inside
+ * the ceiling: its title and first sentence and the first sentence of
+ * `orboto_get_unassigned_timer` shrank to pay for it (169,397 on the stdio
+ * build, curated unchanged).
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

@@ -1,13 +1,13 @@
 /**
  * ORB-3260 - the time-without-a-ticket tools: request shapes, the toolset split (all five full only while `UNASSIGNED_TIME_CURATED` is empty),
- * the paged list, an `all` assign over more than one request and the mirrors of the shared-schema shapes.
+ * the paged list, an `all` assign of one stretch with the cursor behind it, per-entry results and the mirrors of the shared-schema shapes.
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrbotoClient } from '../orboto-client.js';
 import { CURATED_TOOLS, MINIMAL_TOOLS, UNASSIGNED_TIME_CURATED } from '../toolset.js';
 import {
-  ASSIGN_TIME_ENTRIES_MAX, UNASSIGNED_TIME_ENTRY_KEYS, UNASSIGNED_TIMER_KEYS, UNASSIGNED_WINDOW_MAX,
+  ASSIGN_TIME_ENTRIES_MAX, UNASSIGNED_TIME_ENTRY_KEYS, UNASSIGNED_TIMER_KEYS,
   assignTimeEntriesToolConfig, getUnassignedTimerToolConfig, listUnassignedTimeToolConfig, logUnassignedTimeToolConfig, unassignedTimerToolConfig,
   makeAssignTimeEntriesHandler, makeGetUnassignedTimerHandler, makeListUnassignedTimeHandler, makeLogUnassignedTimeHandler, makeUnassignedTimerHandler,
 } from './unassigned-time.js';
@@ -91,20 +91,29 @@ describe('ORB-3260 - unassigned time tools', () => {
     expect(out.structuredContent).toMatchObject({ nextCursor: 'c2' });
   });
 
-  it('all=true pages through the whole window and assigns more than one request carries, counting every refusal', async () => {
+  it('all=true assigns one stretch of up to 500 from the cursor and answers every result with the cursor behind it, refused entries included', async () => {
     const ids = Array.from({ length: ASSIGN_TIME_ENTRIES_MAX + 1 }, (_, i) => `e${i}`);
-    const pages = [ids.slice(0, 200), ids.slice(200, 400), ids.slice(400)].map((chunk, i, all) => ({
-      items: chunk.map((id) => ({ ...ENTRY, id })), nextCursor: i < all.length - 1 ? `c${i + 1}` : null, totalMinutes: 0,
-    }));
-    const first = { results: ids.slice(0, ASSIGN_TIME_ENTRIES_MAX).map((id, i) => ({ id, ok: i > 0, ...(i === 0 ? { error: 'errors.time.day_locked' } : {}) })), assigned: ASSIGN_TIME_ENTRIES_MAX - 1 };
-    const second = { results: [{ id: ids[ASSIGN_TIME_ENTRIES_MAX], ok: true }], assigned: 1 };
-    const calls = stub([[PROJ], TICKET, ...pages, first, second]);
-    const out = await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', all: true });
-    const posts = calls.filter((c) => c.method === 'POST').map((c) => (c.body as { entryIds: string[] }).entryIds);
-    expect(posts.map((p) => p.length)).toEqual([ASSIGN_TIME_ENTRIES_MAX, 1]);
-    expect(posts.flat()).toEqual(ids);
-    expect(out.structuredContent).toMatchObject({ assigned: ASSIGN_TIME_ENTRIES_MAX, attempted: ids.length, failedCount: 1, more: false });
-    expect((out.content[0] as { text: string }).text).toContain(`Assigned ${ASSIGN_TIME_ENTRIES_MAX} of ${ids.length}`);
+    const page = (chunk: string[], next: string | null) => ({ items: chunk.map((id) => ({ ...ENTRY, id })), nextCursor: next, totalMinutes: 0 });
+    const stretch = ids.slice(0, ASSIGN_TIME_ENTRIES_MAX);
+    const results = stretch.map((id, i) => ({ id, ok: i > 0, ...(i === 0 ? { error: 'errors.time.day_locked' } : {}) }));
+    const calls = stub([[PROJ], TICKET, page(ids.slice(0, 200), 'c1'), page(ids.slice(200, 400), 'c2'), page(ids.slice(400, 500), 'c3'), { results, assigned: ASSIGN_TIME_ENTRIES_MAX - 1 }]);
+    const out = await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', all: true, cursor: 'c0' });
+    const lists = calls.filter((c) => c.method === 'GET' && c.url.includes('/time-entries/unassigned')).map((c) => new URL(c.url).searchParams);
+    expect(lists.map((q) => [q.get('limit'), q.get('cursor')])).toEqual([['200', 'c0'], ['200', 'c1'], ['100', 'c2']]);
+    expect(calls.filter((c) => c.method === 'POST').map((c) => (c.body as { entryIds: string[] }).entryIds)).toEqual([stretch]);
+    expect(out.structuredContent).toMatchObject({ assigned: ASSIGN_TIME_ENTRIES_MAX - 1, results, nextCursor: 'c3' });
+    expect((out.content[0] as { text: string }).text).toContain('call again with cursor c3');
+    const rest = stub([[PROJ], TICKET, page(ids.slice(ASSIGN_TIME_ENTRIES_MAX), null), { results: [{ id: ids[ASSIGN_TIME_ENTRIES_MAX], ok: true }], assigned: 1 }]);
+    const next = await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', all: true, cursor: 'c3' });
+    expect(rest.some((c) => c.url.includes('cursor=c3'))).toBe(true);
+    expect(next.structuredContent).toMatchObject({ assigned: 1, nextCursor: null, results: [{ id: ids[ASSIGN_TIME_ENTRIES_MAX], ok: true }] });
+  });
+
+  it('answers every entry\'s result for explicit ids', async () => {
+    const results = [{ id: ENTRY.id, ok: true }, { id: 'x', ok: false, error: 'errors.time.owner_no_access' }];
+    stub([[PROJ], TICKET, { results, assigned: 1 }]);
+    const out = await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', entryIds: [ENTRY.id, 'x'] });
+    expect(out.structuredContent).toMatchObject({ assigned: 1, results, nextCursor: null });
   });
 
   it('annotates each tool for its worst call', () => {
@@ -126,6 +135,5 @@ describe('ORB-3260 - unassigned time tools', () => {
     expect(shapeKeys('UnassignedTimerSchema')).toEqual([...UNASSIGNED_TIMER_KEYS]);
     const bodies = readFileSync(new URL('../../../../packages/shared-schema/src/unassigned-time.ts', import.meta.url), 'utf8');
     expect(bodies).toContain(`export const ASSIGN_TIME_ENTRIES_MAX = ${ASSIGN_TIME_ENTRIES_MAX};`);
-    expect(bodies).toContain(`export const UNASSIGNED_WINDOW_MAX = ${UNASSIGNED_WINDOW_MAX.toLocaleString('en-US').replace(/,/g, '_')};`);
   });
 });
