@@ -122,7 +122,9 @@ export function makeClaimHandler(client: OrbotoClient) {
         }
       } catch (err) {
         if (err instanceof OrbotoApiError && err.status === 409) {
-          timerWarning = 'A timer is already running on another ticket; could not start one here. Run `orboto_timer_stop` first.';
+          timerWarning = err.body.includes('errors.time.unassigned_timer_running')
+            ? 'Your timer without a ticket is running; could not start one here. Stop it with orboto_unassigned_timer (action stop) first.'
+            : 'A timer is already running on another ticket; could not start one here. Run `orboto_timer_stop` first.';
         } else {
           timerWarning = err instanceof Error ? err.message : String(err);
         }

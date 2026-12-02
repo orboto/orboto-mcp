@@ -1,13 +1,13 @@
 /**
- * ORB-3260 - the time-without-a-ticket tools: request shapes, the toolset split (list and assign curated, the writes full only) and the mirrors
- * of the shared-schema shapes.
+ * ORB-3260 - the time-without-a-ticket tools: request shapes, the toolset split (all five full only while `UNASSIGNED_TIME_CURATED` is empty),
+ * the paged list, an `all` assign over more than one request and the mirrors of the shared-schema shapes.
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrbotoClient } from '../orboto-client.js';
-import { CURATED_TOOLS, MINIMAL_TOOLS } from '../toolset.js';
+import { CURATED_TOOLS, MINIMAL_TOOLS, UNASSIGNED_TIME_CURATED } from '../toolset.js';
 import {
-  ASSIGN_TIME_ENTRIES_MAX, UNASSIGNED_TIME_ENTRY_KEYS, UNASSIGNED_TIMER_KEYS,
+  ASSIGN_TIME_ENTRIES_MAX, UNASSIGNED_TIME_ENTRY_KEYS, UNASSIGNED_TIMER_KEYS, UNASSIGNED_WINDOW_MAX,
   assignTimeEntriesToolConfig, getUnassignedTimerToolConfig, listUnassignedTimeToolConfig, logUnassignedTimeToolConfig, unassignedTimerToolConfig,
   makeAssignTimeEntriesHandler, makeGetUnassignedTimerHandler, makeListUnassignedTimeHandler, makeLogUnassignedTimeHandler, makeUnassignedTimerHandler,
 } from './unassigned-time.js';
@@ -75,13 +75,36 @@ describe('ORB-3260 - unassigned time tools', () => {
     expect((stopped.content[0] as { text: string }).text).toContain('logged 12 min without a ticket');
   });
 
-  it('puts list and assign in curated and keeps the writes agents are refused in full only', () => {
-    expect(CURATED_TOOLS.has('orboto_list_unassigned_time')).toBe(true);
-    expect(CURATED_TOOLS.has('orboto_assign_time_entries')).toBe(true);
-    for (const name of ['orboto_log_unassigned_time', 'orboto_get_unassigned_timer', 'orboto_unassigned_timer']) {
+  it('keeps all five tools out of curated and minimal while UNASSIGNED_TIME_CURATED is empty', () => {
+    expect(UNASSIGNED_TIME_CURATED).toEqual([]);
+    for (const name of ['orboto_list_unassigned_time', 'orboto_assign_time_entries', 'orboto_log_unassigned_time', 'orboto_get_unassigned_timer', 'orboto_unassigned_timer']) {
       expect(CURATED_TOOLS.has(name)).toBe(false);
       expect(MINIMAL_TOOLS.has(name)).toBe(false);
     }
+  });
+
+  it('passes the list cursor on and names the next one', async () => {
+    const calls = stub([{ items: [ENTRY], nextCursor: 'c2', totalMinutes: 30 }]);
+    const out = await makeListUnassignedTimeHandler(client)({ cursor: 'c1' });
+    expect(calls[0].url).toBe('https://orboto.example.com/time-entries/unassigned?limit=200&cursor=c1');
+    expect((out.content[0] as { text: string }).text).toContain('More: cursor c2');
+    expect(out.structuredContent).toMatchObject({ nextCursor: 'c2' });
+  });
+
+  it('all=true pages through the whole window and assigns more than one request carries, counting every refusal', async () => {
+    const ids = Array.from({ length: ASSIGN_TIME_ENTRIES_MAX + 1 }, (_, i) => `e${i}`);
+    const pages = [ids.slice(0, 200), ids.slice(200, 400), ids.slice(400)].map((chunk, i, all) => ({
+      items: chunk.map((id) => ({ ...ENTRY, id })), nextCursor: i < all.length - 1 ? `c${i + 1}` : null, totalMinutes: 0,
+    }));
+    const first = { results: ids.slice(0, ASSIGN_TIME_ENTRIES_MAX).map((id, i) => ({ id, ok: i > 0, ...(i === 0 ? { error: 'errors.time.day_locked' } : {}) })), assigned: ASSIGN_TIME_ENTRIES_MAX - 1 };
+    const second = { results: [{ id: ids[ASSIGN_TIME_ENTRIES_MAX], ok: true }], assigned: 1 };
+    const calls = stub([[PROJ], TICKET, ...pages, first, second]);
+    const out = await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', all: true });
+    const posts = calls.filter((c) => c.method === 'POST').map((c) => (c.body as { entryIds: string[] }).entryIds);
+    expect(posts.map((p) => p.length)).toEqual([ASSIGN_TIME_ENTRIES_MAX, 1]);
+    expect(posts.flat()).toEqual(ids);
+    expect(out.structuredContent).toMatchObject({ assigned: ASSIGN_TIME_ENTRIES_MAX, attempted: ids.length, failedCount: 1, more: false });
+    expect((out.content[0] as { text: string }).text).toContain(`Assigned ${ASSIGN_TIME_ENTRIES_MAX} of ${ids.length}`);
   });
 
   it('annotates each tool for its worst call', () => {
@@ -103,5 +126,6 @@ describe('ORB-3260 - unassigned time tools', () => {
     expect(shapeKeys('UnassignedTimerSchema')).toEqual([...UNASSIGNED_TIMER_KEYS]);
     const bodies = readFileSync(new URL('../../../../packages/shared-schema/src/unassigned-time.ts', import.meta.url), 'utf8');
     expect(bodies).toContain(`export const ASSIGN_TIME_ENTRIES_MAX = ${ASSIGN_TIME_ENTRIES_MAX};`);
+    expect(bodies).toContain(`export const UNASSIGNED_WINDOW_MAX = ${UNASSIGNED_WINDOW_MAX.toLocaleString('en-US').replace(/,/g, '_')};`);
   });
 });

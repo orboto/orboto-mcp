@@ -23,9 +23,9 @@ export const updateProjectToolConfig = {
   inputSchema: z.object({
     projectKey: z.string().min(1).describe('Current project key.'),
     confirmProjectKey: z.string().min(1).optional()
-      .describe('Key change only: the CURRENT key; without it a dry run.'),
+      .describe('Key change: the CURRENT key the user typed; else a dry run.'),
     rewriteExistingTickets: z.boolean().optional()
-      .describe('Key change only: true rewrites existing ticket, doc, milestone and space keys.'),
+      .describe('Required with confirmProjectKey: true rewrites existing ticket, doc, milestone and space keys.'),
     patch: z.object({
       spec: ProjectSpecSettingsSchema.optional(),
       name: z.string().min(1).max(255).optional(),

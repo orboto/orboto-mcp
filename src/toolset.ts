@@ -47,6 +47,9 @@ export const MINIMAL_TOOLS: ReadonlySet<string> = new Set([
   'orboto_api_call',
 ]);
 
+/** ORB-3260 - the unassigned-time tools curated carries: none while the curated count stays at its ceiling of 36. Curating `orboto_list_unassigned_time` and `orboto_assign_time_entries` is one change of this line. */
+export const UNASSIGNED_TIME_CURATED: readonly string[] = [];
+
 /** Order matches the measured 30d call counts (see ticket comment). */
 export const CURATED_TOOLS: ReadonlySet<string> = new Set([
   'orboto_session_start',   // 662 calls/30d, and the binding-rules bootstrap
@@ -75,8 +78,7 @@ export const CURATED_TOOLS: ReadonlySet<string> = new Set([
   'orboto_timer_start',     // 34
   'orboto_timer_stop',      // 772
   'orboto_log_time',        // 130
-  'orboto_list_unassigned_time', // ORB-3260 - a person's agent sorts the time they logged without a ticket onto tickets
-  'orboto_assign_time_entries',  // ORB-3260 - the write half of that sort; logging unassigned time stays in full (agents get 403)
+  ...UNASSIGNED_TIME_CURATED,
   'orboto_messages',
   'orboto_agent_notify',
   'orboto_agent_broadcast',
