@@ -105,6 +105,7 @@ describe('buildOrbotoMcpServer toolset gating', () => {
     const tools = registeredTools(server);
     expect(tools.length).toBeGreaterThan(150);
     for (const name of CURATED_TOOLS) expect(tools).toContain(name);
+    for (const name of ['orboto_set_parent', 'orboto_check', 'orboto_create_milestone', 'orboto_agent_broadcast', 'orboto_agent_heartbeat']) expect(tools, name).toContain(name);
   });
 
   it('ORBOTO_MCP_TOOLSET=full flips the default without an explicit option', async () => {

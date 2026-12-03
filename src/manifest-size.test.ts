@@ -312,7 +312,7 @@ afterEach(() => { vi.restoreAllMocks(); });
  * the ceiling: its title and first sentence and the first sentence of
  * `orboto_get_unassigned_timer` shrank to pay for it (169,397 on the stdio
  * build, curated unchanged).
- * ORB-3260 (Daniel, 2026-12-03) curated `orboto_list_unassigned_time` and
+ * ORB-3260 (2026-12-03) curated `orboto_list_unassigned_time` and
  * `orboto_assign_time_entries` in place of the five curated tools without a
  * call in the 30 days to 2026-12-02 (`orboto_set_parent`, `orboto_check`,
  * `orboto_create_milestone`, `orboto_agent_broadcast`,

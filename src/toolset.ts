@@ -47,7 +47,7 @@ export const MINIMAL_TOOLS: ReadonlySet<string> = new Set([
   'orboto_api_call',
 ]);
 
-/** ORB-3260 - the unassigned-time tools curated carries (Daniel, 2026-12-03): they took the seats of the five curated tools without a call in the 30 days to 2026-12-02. */
+/** ORB-3260 - the unassigned-time tools curated carries (ORB-3260, 2026-12-03): they took the seats of the five curated tools without a call in the 30 days to 2026-12-02. */
 export const UNASSIGNED_TIME_CURATED: readonly string[] = ['orboto_list_unassigned_time', 'orboto_assign_time_entries'];
 
 /**
