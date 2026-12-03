@@ -56,6 +56,17 @@ describe('orboto_update_project', () => {
     expect(res.structuredContent).toMatchObject({ browserAllowedHosts: ['studio.youtube.com'] });
   });
 
+  it('ORB-3456 sets and clears the project duplicate-block threshold and returns it', async () => {
+    const calls = stub([{ json: PROJ }, { json: { ...PROJ, duplicateBlockThreshold: 0.9 } }, { json: PROJ }, { json: { ...PROJ, duplicateBlockThreshold: null } }]);
+    const handler = makeUpdateProjectHandler(client);
+    const set = await handler({ projectKey: 'ACME', patch: { duplicateBlockThreshold: 0.9 } });
+    expect(calls[1]).toMatchObject({ method: 'PATCH', body: { duplicateBlockThreshold: 0.9 } });
+    expect(set.structuredContent).toMatchObject({ duplicateBlockThreshold: 0.9 });
+    const cleared = await handler({ projectKey: 'ACME', patch: { duplicateBlockThreshold: null } });
+    expect(calls[3]).toMatchObject({ body: { duplicateBlockThreshold: null } });
+    expect(cleared.structuredContent).toMatchObject({ duplicateBlockThreshold: null });
+  });
+
   it('PATCHes only the supplied fields', async () => {
     const calls = stub([
       { json: PROJ },

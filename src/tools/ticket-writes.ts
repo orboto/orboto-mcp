@@ -538,25 +538,28 @@ export function makeMoveTicketHandler(client: OrbotoClient) {
 export const closeTicketToolConfig = {
   title: 'Close a ticket',
   description:
-    'Close a ticket as `resolution` (done, wont_fix, duplicate), optionally after a comment. `done` (default) moves to the done status; `wont_fix` to the first wont_fix status; `duplicate` to the wont_fix status named "Duplicate", else the first wont_fix one (ORB-3340); use it for superseded, rejected or duplicate work. More than ~3 tickets? Use `orboto_bulk_close_tickets`. A `comment` doubles as the transition summary and suppresses the ORB-1332 `summaryWarning` (no comment and none in the last few minutes returns it, non-blocking). **Timer (ORB-2687):** the close stops and books your own running timer and finishes your own work sessions on the ticket (answers `timerStopped`, `timerMinutes`); `keepTimer: true` keeps both. Other users\' and sessions\' timers are never touched. **Agent close gate (ORB-3101):** an agent account moves into `done` only with booked time on the ticket (your timer books with the move) or `noTime`, the reason there is none; otherwise `errors.tickets.done_needs_time`. **Delivery-mode warning (ORB-1608/1642):** an `implementation`/`docs` ticket closed with zero linked commits returns a non-blocking `deliveryModeWarning`, omitted when the project has no git connection. `no_commit_linked` = healthy connection, link a commit or change deliveryMode via `orboto_update_ticket`; `git_delivery_failing` = the connection looks unhealthy, check it first.',
+    'Close a ticket as `resolution` (done, wont_fix, duplicate), optionally after a comment. `done` (default) moves to the done status; `wont_fix` to the first wont_fix status; `duplicate` to the wont_fix status named "Duplicate", else the first wont_fix one (ORB-3340); use it for superseded, rejected or duplicate work. **`duplicateOf` (ORB-3456):** the key of the ticket this one repeats (same project, or another one you are a member of); the close records the duplicate relation the duplicate report counts as confirmed, in the same write, and `resolution` defaults to `duplicate`. An already closed ticket only gets the relation; the ticket itself and a cycle are refused. More than ~3 tickets? Use `orboto_bulk_close_tickets`. A `comment` doubles as the transition summary and suppresses the ORB-1332 `summaryWarning` (no comment and none in the last few minutes returns it, non-blocking). **Timer (ORB-2687):** the close stops and books your own running timer and finishes your own work sessions on the ticket (answers `timerStopped`, `timerMinutes`); `keepTimer: true` keeps both. Other users\' and sessions\' timers are never touched. **Agent close gate (ORB-3101):** an agent account moves into `done` only with booked time on the ticket (your timer books with the move) or `noTime`, the reason there is none; otherwise `errors.tickets.done_needs_time`. **Delivery-mode warning (ORB-1608/1642):** an `implementation`/`docs` ticket closed with zero linked commits returns a non-blocking `deliveryModeWarning`, omitted when the project has no git connection. `no_commit_linked` = healthy connection, link a commit or change deliveryMode via `orboto_update_ticket`; `git_delivery_failing` = the connection looks unhealthy, check it first.',
   inputSchema: z.object({
     ticketKey: z.string(),
-    comment: z.string().optional().describe('Transition summary.'),
+    comment: z.string().optional(),
     keepTimer: z.boolean().optional(), noTime: z.string().optional(),
     resolution: z.enum(CLOSE_RESOLUTIONS).optional(),
+    duplicateOf: z.string().optional(),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 };
 
 export function makeCloseTicketHandler(client: OrbotoClient) {
-  return async ({ ticketKey, comment, keepTimer, noTime, resolution }: { ticketKey: string; comment?: string; keepTimer?: boolean; noTime?: string; resolution?: CloseResolution }): Promise<CallToolResult> => {
+  return async ({ ticketKey, comment, keepTimer, noTime, resolution, duplicateOf }: { ticketKey: string; comment?: string; keepTimer?: boolean; noTime?: string; resolution?: CloseResolution; duplicateOf?: string }): Promise<CallToolResult> => {
     const ticket = await resolveTicketByKey(client, ticketKey);
-    const target = await closeTarget(client, ticket.projectId, resolution);
-    if (comment) await runDoneGate(client, ticket, { ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime) }, target);
+    const original = duplicateOf?.trim() ?? '';
+    const target = await closeTarget(client, ticket.projectId, resolution ?? (original ? 'duplicate' : undefined));
+    const extra = { ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime), ...(original ? { duplicateOf: original } : {}) };
+    if (comment) await runDoneGate(client, ticket, extra, target);
     if (comment) await client.post(`/tickets/${ticket.id}/comments`, { content: comment });
     const updated = await client.patch<TicketRow & CloseTimerFields & { summaryWarning?: SummaryWarning; deliveryModeWarning?: DeliveryModeWarning }>(
       `/projects/${ticket.projectId}/tickets/${ticket.id}`,
-      { ...target, ...(keepTimer ? { keepTimer: true } : {}), ...noTimeBody(noTime) },
+      { ...target, ...extra },
     );
     const timer = timerLine(updated);
     return withDeliveryModeWarning(withSummaryWarning({

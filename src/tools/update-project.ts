@@ -19,7 +19,7 @@ type LocaleCode = (typeof LOCALE_CODES)[number];
 export const updateProjectToolConfig = {
   title: 'Update a project',
   description:
-    'Patch a project; set at least one field. `status` archived or closed leaves rotation. `language` null inherits. `noLaneReason`: no headless lane needed (bots work interactively); null clears. `failingTestPattern`: test-name lock regex; null turns it off. A new `key` goes alone in the patch and is a dry run that answers what would change; to apply it, send the current key, typed by the user, as `confirmProjectKey` and set `rewriteExistingTickets` (true moves every ticket, doc, milestone and space key, old ticket keys stay as aliases).',
+    'Patch a project; set at least one field. `status` archived or closed leaves rotation. `description` null clears. `language` null inherits. `browserAllowedHosts`: the hosts its orboto browser sessions may act on beyond the default. `noLaneReason`: no headless lane needed (bots work interactively); null clears. `failingTestPattern`: test-name lock regex; null turns it off. `duplicateBlockThreshold` (ORB-3456): the duplicate-block threshold of this project, 0 to 1 (0 = off here); null inherits the workspace value. A new `key` goes alone in the patch and is a dry run that answers what would change; to apply it, send the current key, typed by the user, as `confirmProjectKey` and set `rewriteExistingTickets` (true moves every ticket, doc, milestone and space key, old ticket keys stay as aliases).',
   inputSchema: z.object({
     projectKey: z.string().min(1).describe('Current key.'),
     confirmProjectKey: z.string().min(1).optional()
@@ -29,19 +29,20 @@ export const updateProjectToolConfig = {
     patch: z.object({
       spec: ProjectSpecSettingsSchema.optional(),
       name: z.string().min(1).max(255).optional(),
-      description: z.string().nullable().optional().describe('Null clears.'),
+      description: z.string().nullable().optional(),
       key: z.string().min(2).max(10).regex(PROJECT_KEY_RE).optional()
         .describe('New key; alone in the patch, dry run without confirmProjectKey.'),
       status: z.enum(['draft', 'active', 'archived', 'closed']).optional(),
       branchTemplate: z.string().max(100).nullable().optional(),
       customerId: z.string().regex(UUID_RE).nullable().optional()
-        .describe('Customer UUID; null detaches.'),
+        .describe('Null detaches.'),
       language: z.enum(LOCALE_CODES).nullable().optional()
-        .describe('Content language; null inherits.'),
+        .describe('Null inherits.'),
       noLaneReason: z.string().nullable().optional(),
       browserAllowedHosts: z.array(z.string().max(253)).max(50).optional()
         .describe('Extra browser-session hosts; replaces, [] clears.'),
       failingTestPattern: z.string().nullable().optional(),
+      duplicateBlockThreshold: z.number().nullable().optional(),
     }).refine((p) => Object.keys(p).length > 0, { message: 'patch must include at least one field' }),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
@@ -74,6 +75,7 @@ export function makeUpdateProjectHandler(client: OrbotoClient) {
       noLaneReason?: string | null;
       browserAllowedHosts?: string[];
       failingTestPattern?: string | null;
+      duplicateBlockThreshold?: number | null;
     };
   }): Promise<CallToolResult> => {
     const { key, ...rest } = patch;
@@ -105,6 +107,7 @@ export function makeUpdateProjectHandler(client: OrbotoClient) {
         noLaneReason: updated.noLaneReason ?? null,
         browserAllowedHosts: updated.browserAllowedHosts ?? [],
         failingTestPattern: updated.failingTestPattern ?? null,
+        duplicateBlockThreshold: updated.duplicateBlockThreshold ?? null,
         spec: updated.spec,
       },
     };

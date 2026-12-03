@@ -1,4 +1,4 @@
-/** ORB-3340 - the skill wrapper's ticket close and bulk-close take --resolution done|wont_fix|duplicate and, with duplicate, --of <key>. */
+/** ORB-3340, ORB-3456 - the skill wrapper's ticket close and bulk-close take --resolution done|wont_fix|duplicate and, with duplicate, --of <key>; --duplicate-of implies duplicate, and both send the original's id so the close records the relation. */
 import { expect, it } from 'vitest';
 import { cp, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -75,10 +75,28 @@ it('closes as wont_fix and duplicate, posts "Duplicate of KEY" after the gate, f
     expect(dup.code).toBe(0);
     expect(JSON.parse(dup.out)).toMatchObject({ resolution: 'duplicate', duplicateOf: 'ORB-8', commented: true });
     expect(writes()).toEqual([
-      { method: 'PATCH', body: { statusId: DUP, doneGateOnly: true } },
+      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER, doneGateOnly: true } },
       { method: 'POST', body: { content: 'Duplicate of ORB-8\n\nsame crash' } },
-      { method: 'PATCH', body: { statusId: DUP } },
+      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER } },
     ]);
+
+    calls.length = 0;
+    const implied = await run(['ticket', 'close', 'ORB-7', '--duplicate-of', 'orb-8']);
+    expect(implied.code).toBe(0);
+    expect(JSON.parse(implied.out)).toMatchObject({ resolution: 'duplicate', duplicateOf: 'ORB-8', commented: true });
+    expect(writes()).toEqual([
+      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER, doneGateOnly: true } },
+      { method: 'POST', body: { content: 'Duplicate of ORB-8' } },
+      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER } },
+    ]);
+
+    calls.length = 0;
+    for (const args of [['ticket', 'close', 'ORB-7', '--duplicate-of', 'ORB-8', '--resolution', 'done'], ['ticket', 'close', 'ORB-7', '--duplicate-of', 'ORB-8', '--of', 'ORB-9'], ['ticket', 'bulk-close', 'ORB-7', '--duplicate-of', 'ORB-8', '--resolution', 'wont_fix']]) {
+      const refused = await run(args);
+      expect(refused.code).toBe(2);
+      expect(refused.err).toMatch(/it needs --resolution duplicate|--of ORB-9 and --duplicate-of ORB-8 name different tickets/);
+    }
+    expect(calls).toEqual([]);
 
     calls.length = 0;
     statuses = ALL.slice(0, 2);
@@ -101,11 +119,11 @@ it('closes as wont_fix and duplicate, posts "Duplicate of KEY" after the gate, f
     expect(calls).toEqual([]);
 
     statuses = ALL;
-    expect((await run(['ticket', 'bulk-close', 'ORB-7', '--resolution', 'duplicate', '--of', 'ORB-8'])).code).toBe(0);
+    expect((await run(['ticket', 'bulk-close', 'ORB-7', '--duplicate-of', 'ORB-8'])).code).toBe(0);
     expect(writes()).toEqual([
-      { method: 'PATCH', body: { statusId: DUP, doneGateOnly: true } },
+      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER, doneGateOnly: true } },
       { method: 'POST', body: { content: 'Duplicate of ORB-8' } },
-      { method: 'PATCH', body: { statusId: DUP } },
+      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER } },
     ]);
 
     calls.length = 0;

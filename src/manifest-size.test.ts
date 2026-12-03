@@ -325,6 +325,13 @@ afterEach(() => { vi.restoreAllMocks(); });
  * wire texts of the same tool's projectKey, rewriteExistingTickets, key,
  * language and browserAllowedHosts: full = 169,354 over HTTP and 169,394
  * on the stdio build, 6 chars free; curated = 33,479.
+ * ORB-3456 gave `orboto_close_ticket` `duplicateOf` and
+ * `orboto_update_project` the `duplicateBlockThreshold` patch field (no
+ * wire texts; the full descriptions name both), paid for by dropping the
+ * close tool's comment and the project description, customerId and
+ * language wire texts (the patterns and the full description carry them):
+ * full = 169,341 over HTTP and 169,381 on the stdio build, 19 chars free;
+ * curated = 33,475.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

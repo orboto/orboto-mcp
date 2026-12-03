@@ -102,7 +102,7 @@ export function blockersHintOfBody(body: string): string {
 export async function runDoneGate(
   client: OrbotoClient,
   ticket: { id: string; projectId: string },
-  body: { keepTimer?: boolean; noTimeReason?: string },
+  body: { keepTimer?: boolean; noTimeReason?: string; duplicateOf?: string },
   target: CloseTarget = { status: 'DONE' },
 ): Promise<void> {
   await client.patch(`/projects/${ticket.projectId}/tickets/${ticket.id}`, { ...target, doneGateOnly: true, ...body });
@@ -147,6 +147,7 @@ export interface ProjectRow {
   customerId?: string | null;
   internal?: boolean;
   failingTestPattern?: string | null;
+  duplicateBlockThreshold?: number | null;
 }
 
 export async function resolveProjectByKey(

@@ -181,6 +181,27 @@ describe('orboto_close_ticket resolution (ORB-3340)', () => {
       .rejects.toThrow('The project has no wont_fix status, so resolution wont_fix has no target - it has "To Do" (todo), "Done" (done).');
     expect(calls.some((c) => c.method !== 'GET')).toBe(false);
   });
+
+  it('ORB-3456 - duplicateOf defaults the resolution to duplicate and goes with the gate and the close, so the server records the relation', async () => {
+    const calls = stub([
+      { json: PROJ }, { json: TICKET }, { json: STATUSES },
+      { json: TICKET },
+      { json: { id: 'c1', content: 'same crash', isInternal: false, createdAt: 'now' } },
+      { json: { ...TICKET, status: 'WONT_FIX' } },
+    ]);
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', duplicateOf: ' ACME-2 ', comment: 'same crash' });
+    expect(calls[3].body).toEqual({ statusId: 's-dup', duplicateOf: 'ACME-2', doneGateOnly: true });
+    expect(calls[5].body).toEqual({ statusId: 's-dup', duplicateOf: 'ACME-2' });
+  });
+
+  it('ORB-3456 - an explicit resolution with duplicateOf is sent as given, and the server refuses a status that does not close', async () => {
+    const calls = stub([
+      { json: PROJ }, { json: TICKET },
+      { ok: false, status: 400, json: { error: 'duplicateOf needs a status that closes the ticket', errorKey: 'errors.tickets.duplicate_of_needs_close' } },
+    ]);
+    await expect(makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'done', duplicateOf: 'ACME-2' })).rejects.toThrow(/closes the ticket/);
+    expect(calls[2].body).toEqual({ status: 'DONE', duplicateOf: 'ACME-2' });
+  });
 });
 
 describe('orboto_create_ticket', () => {
