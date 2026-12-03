@@ -301,8 +301,7 @@ afterEach(() => { vi.restoreAllMocks(); });
  * full = 169,359 over HTTP and 169,399 on the stdio build, 1 char free;
  * curated = 37,388.
  * ORB-3260 added the five time-without-a-ticket tools inside the full
- * ceiling, none of them curated (`UNASSIGNED_TIME_CURATED` in toolset.ts is
- * empty, so the curated count stays at 36): 82 wire summaries in tool-docs.ts
+ * ceiling, none of them curated at first (the curated count stayed at 36): 82 wire summaries in tool-docs.ts
  * SUMMARY_OVERRIDES and 24 parameter-text edit sites (the cursor, space, reason, lease,
  * claim, review, revision, OQL source and currency texts among them) name the
  * same thing in fewer words, each tool's full text kept in getToolDoc. Its
@@ -313,6 +312,13 @@ afterEach(() => { vi.restoreAllMocks(); });
  * the ceiling: its title and first sentence and the first sentence of
  * `orboto_get_unassigned_timer` shrank to pay for it (169,397 on the stdio
  * build, curated unchanged).
+ * ORB-3260 (Daniel, 2026-12-03) curated `orboto_list_unassigned_time` and
+ * `orboto_assign_time_entries` in place of the five curated tools without a
+ * call in the 30 days to 2026-12-02 (`orboto_set_parent`, `orboto_check`,
+ * `orboto_create_milestone`, `orboto_agent_broadcast`,
+ * `orboto_agent_heartbeat`): the count ceiling drops from 36 to 33, curated =
+ * 33,466 chars (~9,296 tokens) from 37,323, full = 169,335 over HTTP and
+ * 169,375 on the stdio build.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */
@@ -379,7 +385,7 @@ describe('ORB-1521 - eager-load manifest size', () => {
   it('curated manifest stays under the ratchet ceiling', async () => {
     const { count, chars } = await measuredManifest();
     console.log(`[manifest-size] curated: ${count} tools, ${chars} chars (~${estTokens(chars)} tokens)`);
-    expect(count).toBeLessThanOrEqual(36);
+    expect(count).toBeLessThanOrEqual(33);
     expect(chars).toBeLessThanOrEqual(CURATED_MAX_CHARS);
     expect(estTokens(chars)).toBeLessThanOrEqual(CURATED_SCHEMA_MAX_TOKENS);
   });

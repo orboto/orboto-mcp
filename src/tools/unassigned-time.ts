@@ -1,6 +1,6 @@
 /**
  * ORB-3260 - time without a ticket: list and assign unassigned entries, log unassigned time and run the ticketless timer; all five are in the full
- * toolset (`UNASSIGNED_TIME_CURATED` in toolset.ts). An agent actor never writes unassigned time and gets 403 errors.time.unassigned_agent.
+ * toolset, the list and the assign tool also in curated (`UNASSIGNED_TIME_CURATED` in toolset.ts). An agent actor never writes unassigned time and gets 403 errors.time.unassigned_agent.
  */
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';

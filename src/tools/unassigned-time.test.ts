@@ -1,5 +1,5 @@
 /**
- * ORB-3260 - the time-without-a-ticket tools: request shapes, the toolset split (all five full only while `UNASSIGNED_TIME_CURATED` is empty),
+ * ORB-3260 - the time-without-a-ticket tools: request shapes, the toolset split (list and assign curated, all five full, none minimal),
  * the paged list, an `all` assign of one stretch with the cursor behind it, per-entry results and the mirrors of the shared-schema shapes.
  */
 import { readFileSync } from 'node:fs';
@@ -75,11 +75,11 @@ describe('ORB-3260 - unassigned time tools', () => {
     expect((stopped.content[0] as { text: string }).text).toContain('logged 12 min without a ticket');
   });
 
-  it('keeps all five tools out of curated and minimal while UNASSIGNED_TIME_CURATED is empty', () => {
-    expect(UNASSIGNED_TIME_CURATED).toEqual([]);
+  it('curates the list and the assign tool, keeps the log and timer tools full only and all five out of minimal', () => {
+    expect(UNASSIGNED_TIME_CURATED).toEqual(['orboto_list_unassigned_time', 'orboto_assign_time_entries']);
     for (const name of ['orboto_list_unassigned_time', 'orboto_assign_time_entries', 'orboto_log_unassigned_time', 'orboto_get_unassigned_timer', 'orboto_unassigned_timer']) {
-      expect(CURATED_TOOLS.has(name)).toBe(false);
-      expect(MINIMAL_TOOLS.has(name)).toBe(false);
+      expect(CURATED_TOOLS.has(name), name).toBe(UNASSIGNED_TIME_CURATED.includes(name));
+      expect(MINIMAL_TOOLS.has(name), name).toBe(false);
     }
   });
 

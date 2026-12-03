@@ -50,11 +50,18 @@ describe('toolInToolset', () => {
     expect(toolInToolset('orboto_claim', 'curated')).toBe(true);
     expect(toolInToolset('orboto_api_call', 'curated')).toBe(true);
   });
-  it('curated carries the four agent-coordination tools; minimal stays the 12-tool loop', () => {
-    for (const name of ['orboto_messages', 'orboto_agent_notify', 'orboto_agent_broadcast', 'orboto_agent_heartbeat']) {
+  it('curated carries the inbox and the direct mail; minimal stays the 12-tool loop', () => {
+    for (const name of ['orboto_messages', 'orboto_agent_notify']) {
       expect(toolInToolset(name, 'curated'), name).toBe(true);
       expect(toolInToolset(name, 'minimal'), name).toBe(false);
     }
+  });
+  it('ORB-3260 - the five curated tools without a call in the 30 days to 2026-12-02 are full only, the two unassigned-time tools took their seats', () => {
+    for (const name of ['orboto_set_parent', 'orboto_check', 'orboto_create_milestone', 'orboto_agent_broadcast', 'orboto_agent_heartbeat']) {
+      expect(toolInToolset(name, 'curated'), name).toBe(false);
+      expect(toolInToolset(name, 'full'), name).toBe(true);
+    }
+    for (const name of ['orboto_list_unassigned_time', 'orboto_assign_time_entries']) expect(toolInToolset(name, 'curated'), name).toBe(true);
   });
   it('minimal admits only the daily loop + the escape hatch', () => {
     expect(toolInToolset('orboto_claim', 'minimal')).toBe(true);

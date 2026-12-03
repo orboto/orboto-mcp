@@ -47,48 +47,50 @@ export const MINIMAL_TOOLS: ReadonlySet<string> = new Set([
   'orboto_api_call',
 ]);
 
-/** ORB-3260 - the unassigned-time tools curated carries: none while the curated count stays at its ceiling of 36. Curating `orboto_list_unassigned_time` and `orboto_assign_time_entries` is one change of this line. */
-export const UNASSIGNED_TIME_CURATED: readonly string[] = [];
+/** ORB-3260 - the unassigned-time tools curated carries (Daniel, 2026-12-03): they took the seats of the five curated tools without a call in the 30 days to 2026-12-02. */
+export const UNASSIGNED_TIME_CURATED: readonly string[] = ['orboto_list_unassigned_time', 'orboto_assign_time_entries'];
 
-/** Order matches the measured 30d call counts (see ticket comment). */
+/**
+ * Order matches the measured 30d call counts (see ticket comment). ORB-3260 - the comments carry the
+ * 30 days to 2026-12-02; `orboto_set_parent`, `orboto_check`, `orboto_create_milestone`,
+ * `orboto_agent_broadcast` and `orboto_agent_heartbeat` had no call in them and left for the two
+ * unassigned-time tools (full toolset, CLI `ticket set-parent`, `ticket check`, `milestone create`,
+ * `agent-broadcast`, `agent-heartbeat`; `orboto_session_start { scope }` and the server's own
+ * heartbeat declare presence).
+ */
 export const CURATED_TOOLS: ReadonlySet<string> = new Set([
-  'orboto_session_start',   // 662 calls/30d, and the binding-rules bootstrap
-  'orboto_whoami',          // 28
-  'orboto_get_project_primer', // 131
-  'orboto_list_projects',   // 27, referenced by the server instructions
-  'orboto_get_ticket',      // 1764
-  'orboto_list_tickets',    // 161
-  'orboto_my_tickets',      // interactive-client staple (see header)
-  'orboto_search',          // 420
-  'orboto_query',           // 26 - the OQL surface, prior art of this pattern
-  'orboto_check_similar',   // 258 - mandated pre-create dup check
-  'orboto_get_doc',         // 86
-  'orboto_create_ticket',   // 2069
-  'orboto_bulk_create_tickets',   // ORB-1694 - 48 measured runs of consecutive creates
-  'orboto_bulk_add_ticket_dependencies', // ORB-1694 - longest dependency run: 27 calls
-  'orboto_update_ticket',   // 250
-  'orboto_comment',         // 1838
-  'orboto_claim',           // 1305
-  'orboto_move_ticket',     // 1010
-  'orboto_close_ticket',    // 889
-  'orboto_set_parent',      // 44
-  'orboto_add_ticket_dependency', // 314 - the mandated blocker primitive
-  'orboto_check',           // 103 - acceptance-criteria checklists
-  'orboto_create_milestone', // 42 - "milestone FIRST" rule for big features
-  'orboto_timer_start',     // 34
-  'orboto_timer_stop',      // 772
-  'orboto_log_time',        // 130
+  'orboto_session_start',   // 33 calls/30d, and the binding-rules bootstrap
+  'orboto_whoami',          // 4
+  'orboto_get_project_primer', // 9
+  'orboto_list_projects',   // 12, referenced by the server instructions
+  'orboto_get_ticket',      // 124
+  'orboto_list_tickets',    // 11
+  'orboto_my_tickets',      // 4, interactive-client staple (see header)
+  'orboto_search',          // 63
+  'orboto_query',           // 5 - the OQL surface, prior art of this pattern
+  'orboto_check_similar',   // 36 - mandated pre-create dup check
+  'orboto_get_doc',         // 16
+  'orboto_create_ticket',   // 141
+  'orboto_bulk_create_tickets',   // 5; ORB-1694 - 48 measured runs of consecutive creates
+  'orboto_bulk_add_ticket_dependencies', // 2; ORB-1694 - longest dependency run: 27 calls
+  'orboto_update_ticket',   // 21
+  'orboto_comment',         // 216
+  'orboto_claim',           // 36
+  'orboto_move_ticket',     // 19
+  'orboto_close_ticket',    // 26
+  'orboto_add_ticket_dependency', // 7 - the mandated blocker primitive
+  'orboto_timer_start',     // 28
+  'orboto_timer_stop',      // 39
+  'orboto_log_time',        // 8
   ...UNASSIGNED_TIME_CURATED,
-  'orboto_messages',
-  'orboto_agent_notify',
-  'orboto_agent_broadcast',
-  'orboto_agent_heartbeat',
-  'orboto_response_expand',
-  'orboto_report_feedback', // ORB-1910 - an agent that hits a bug reports it without ?toolset=full
-  'orboto_upload_link',     // ORB-2758 - took the seat of orboto_get_timer (43/30d, now one orboto_api_call away): a hosted connector cannot attach a file it cannot write as base64
-  'orboto_help', // ORB-1697 - the way back from a budget cut
-  'orboto_api_search',      // ORB-1518 - discovery half of the escape hatch
-  'orboto_api_call',        // ORB-1519 - execute half of the escape hatch
+  'orboto_messages',        // 255
+  'orboto_agent_notify',    // 121
+  'orboto_response_expand', // 34
+  'orboto_report_feedback', // 1; ORB-1910 - an agent that hits a bug reports it without ?toolset=full
+  'orboto_upload_link',     // 1; ORB-2758 - took the seat of orboto_get_timer (43/30d, now one orboto_api_call away): a hosted connector cannot attach a file it cannot write as base64
+  'orboto_help', // 5; ORB-1697 - the way back from a budget cut
+  'orboto_api_search',      // 45; ORB-1518 - discovery half of the escape hatch
+  'orboto_api_call',        // 64; ORB-1519 - execute half of the escape hatch
 ]);
 
 /**
