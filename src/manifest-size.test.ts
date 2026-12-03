@@ -319,6 +319,12 @@ afterEach(() => { vi.restoreAllMocks(); });
  * `orboto_agent_heartbeat`): the count ceiling drops from 36 to 33, curated =
  * 33,466 chars (~9,296 tokens) from 37,323, full = 169,335 over HTTP and
  * 169,375 on the stdio build.
+ * ORB-3455 gave `orboto_update_project` the `failingTestPattern` patch
+ * field (string or null, no wire text or length bound; its full
+ * description names it and the API bounds it at 200), paid for by shorter
+ * wire texts of the same tool's projectKey, rewriteExistingTickets, key,
+ * language and browserAllowedHosts: full = 169,354 over HTTP and 169,394
+ * on the stdio build, 6 chars free; curated = 33,479.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

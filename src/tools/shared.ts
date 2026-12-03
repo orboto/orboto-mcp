@@ -146,6 +146,7 @@ export interface ProjectRow {
   raciEnabled?: boolean;
   customerId?: string | null;
   internal?: boolean;
+  failingTestPattern?: string | null;
 }
 
 export async function resolveProjectByKey(
