@@ -85,9 +85,9 @@ it('closes as wont_fix and duplicate, posts "Duplicate of KEY" after the gate, f
     expect(implied.code).toBe(0);
     expect(JSON.parse(implied.out)).toMatchObject({ resolution: 'duplicate', duplicateOf: 'ORB-8', commented: true });
     expect(writes()).toEqual([
-      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER, doneGateOnly: true } },
+      { method: 'PATCH', body: { duplicateOf: OTHER, doneGateOnly: true } },
       { method: 'POST', body: { content: 'Duplicate of ORB-8' } },
-      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER } },
+      { method: 'PATCH', body: { duplicateOf: OTHER } },
     ]);
 
     calls.length = 0;
@@ -121,9 +121,9 @@ it('closes as wont_fix and duplicate, posts "Duplicate of KEY" after the gate, f
     statuses = ALL;
     expect((await run(['ticket', 'bulk-close', 'ORB-7', '--duplicate-of', 'ORB-8'])).code).toBe(0);
     expect(writes()).toEqual([
-      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER, doneGateOnly: true } },
+      { method: 'PATCH', body: { duplicateOf: OTHER, doneGateOnly: true } },
       { method: 'POST', body: { content: 'Duplicate of ORB-8' } },
-      { method: 'PATCH', body: { statusId: DUP, duplicateOf: OTHER } },
+      { method: 'PATCH', body: { duplicateOf: OTHER } },
     ]);
 
     calls.length = 0;

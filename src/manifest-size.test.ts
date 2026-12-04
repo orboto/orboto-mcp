@@ -332,6 +332,12 @@ afterEach(() => { vi.restoreAllMocks(); });
  * language wire texts (the patterns and the full description carry them):
  * full = 169,341 over HTTP and 169,381 on the stdio build, 19 chars free;
  * curated = 33,475.
+ * ORB-3456 fix round 1 gave `orboto_update_ticket` `patch.duplicateOf`
+ * (null only, no wire text; the close tool's full description names it)
+ * inside the ceiling, paid for by shorter confirmProjectKey and
+ * browserAllowedHosts wire texts of `orboto_update_project`: full =
+ * 169,351 over HTTP and 169,391 on the stdio build, 9 chars free;
+ * curated = 33,505.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

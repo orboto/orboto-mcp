@@ -110,7 +110,7 @@ export async function runDoneGate(
 
 export const CLOSE_RESOLUTIONS = ['done', 'wont_fix', 'duplicate'] as const;
 export type CloseResolution = typeof CLOSE_RESOLUTIONS[number];
-export type CloseTarget = { status: 'DONE' } | { statusId: string };
+export type CloseTarget = { status: 'DONE' } | { statusId: string } | Record<string, never>;
 
 /** ORB-3340 - the status a close with this resolution moves to: done as before, wont_fix the first wont_fix status, duplicate the wont_fix status named Duplicate, else the first. */
 export async function closeTarget(client: OrbotoClient, projectId: string, resolution: CloseResolution | undefined): Promise<CloseTarget> {

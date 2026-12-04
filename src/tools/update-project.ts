@@ -23,7 +23,7 @@ export const updateProjectToolConfig = {
   inputSchema: z.object({
     projectKey: z.string().min(1).describe('Current key.'),
     confirmProjectKey: z.string().min(1).optional()
-      .describe('Key change: the CURRENT key the user typed; else a dry run.'),
+      .describe('The CURRENT key the user typed; else a dry run.'),
     rewriteExistingTickets: z.boolean().optional()
       .describe('Required with confirmProjectKey: true rewrites ticket, doc, milestone and space keys.'),
     patch: z.object({
@@ -40,7 +40,7 @@ export const updateProjectToolConfig = {
         .describe('Null inherits.'),
       noLaneReason: z.string().nullable().optional(),
       browserAllowedHosts: z.array(z.string().max(253)).max(50).optional()
-        .describe('Extra browser-session hosts; replaces, [] clears.'),
+        .describe('Extra browser hosts; replaces, [] clears.'),
       failingTestPattern: z.string().nullable().optional(),
       duplicateBlockThreshold: z.number().nullable().optional(),
     }).refine((p) => Object.keys(p).length > 0, { message: 'patch must include at least one field' }),
