@@ -12,6 +12,7 @@ import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
 import { SEMANTIC_DEGRADED_LINE, askTimingClause, replacedLines, reviewerFlaggedLine, rewriteDeadline, type AskReview, type AskTimings, type ReplacedRevision, DOC_ID_PARAM, PARENT_DOC_PARAM, SPACE_UUID_PARAM } from './shared.js';
 import { resolveDocId } from './docs.js';
 import { urlString } from '../zod-v3-formats.js';
+import type { WikiRunDetailPlan, WikiRunPlanOp } from './wiki-run-detail.js';
 
 function text(t: string, structured?: Record<string, unknown>): CallToolResult {
   return { content: [{ type: 'text', text: t }], ...(structured ? { structuredContent: structured } : {}) };
@@ -246,7 +247,7 @@ function queuedNote(r: { status: string; createdAt: string; queuedAt?: string | 
 
 export const wikiRunsToolConfig = {
   title: 'Wiki ingest runs',
-  description: 'List, show, retry, apply or reject (reason required) a wiki space\'s ingest runs. list names the wait and stall of a queued run, the error of a failed one and the plans waiting for review (pending_review); show gives one run\'s plan as a diff to a reader of its source, the source\'s creator or a holder of space:wiki-config (a run without a plan says so); retry reruns a failed or stalled run; apply or reject decides a pending_review run. Needs space:wiki-config.',
+  description: 'List, show, retry, apply or reject (reason required) a wiki space\'s ingest runs. list names the wait and stall of a queued run, the error of a failed one and the plans waiting for review (pending_review); show gives one run\'s plan as a diff to a reader who sees every source it read (a reader of the source, its creator or a holder of space:wiki-config; a run without a plan says so); retry reruns a failed or stalled run; apply or reject decides a pending_review run. Needs space:wiki-config.',
   inputSchema: z.object({
     spaceId: z.string().min(1),
     action: z.enum(['list', 'show', 'retry', 'apply', 'reject']).optional(),
@@ -258,7 +259,6 @@ export const wikiRunsToolConfig = {
 };
 
 type RunLine = { id: string; kind?: string; target?: { key: string | null; title: string } | null; review?: { decision: string; outcome?: string; byName: string | null; reason: string | null } | null; canReview?: boolean; sourceKey: string | null; sourceTitle: string; status: string; error: string | null; droppedOps?: DroppedOp[]; createdAt: string; queuedAt?: string | null; startedAt?: string | null; ageSeconds?: number | null; stalled?: boolean };
-type PlanOp = { action: string; title: string; summary: string; target: { key: string | null; title: string; missing: boolean } | null; removed: string | null; added: string };
 
 /** ORB-2802 - a stale re-ingest names its page; a reviewed run names the decision. */
 function runNote(r: RunLine): string {
@@ -269,10 +269,13 @@ function runNote(r: RunLine): string {
   return `${stale}${review}`;
 }
 
-/** ORB-2802 - one plan op as a diff: removed lines with "- ", added lines with "+ ". */
-function opLines(op: PlanOp): string[] {
-  const target = op.target ? ` -> ${op.target.key ?? ''} "${op.target.title}"${op.target.missing ? ' (skipped: target missing)' : ''}` : '';
+/** ORB-2802 - one plan op as a diff: removed lines with "- ", added lines with "+ ". ORB-3501 - an op on a page the reader cannot open comes without title and text and names the page by its id. */
+function opLines(op: WikiRunPlanOp): string[] {
+  const hidden = !!op.target && !op.target.key && !op.target.title;
+  const page = op.target ? (hidden ? `a page you cannot open (${op.target.docId})` : `${op.target.key ?? ''} "${op.target.title}"`) : '';
+  const target = op.target ? ` -> ${page}${op.target.missing ? ' (skipped: target missing)' : ''}` : '';
   const prefix = (sign: string, text: string) => text.split('\n').map((l) => `${sign} ${l}`);
+  if (hidden && !op.title && !op.added) return [`${op.action}${target}`];
   return [`${op.action} "${op.title}"${target}${op.summary ? ` - ${op.summary}` : ''}`, ...(op.removed ? prefix('-', op.removed) : []), ...prefix('+', op.added)];
 }
 
@@ -288,7 +291,7 @@ export function makeWikiRunsHandler(client: OrbotoClient) {
       return text(res.queued ? `Run ${res.runId} is queued for the ingest worker again.` : `Run ${res.runId} ran again: ${res.status}${res.error ? ` - ${res.error}` : ''}.`, res);
     }
     if (input.action === 'show') {
-      const res = await client.get<{ run: RunLine; logLine: string | null; ops: PlanOp[] | null; planHidden?: boolean; sources: Array<{ key: string | null; title: string }> }>(`${runs}/${input.runId}`);
+      const res = await client.get<WikiRunDetailPlan & { run: RunLine }>(`${runs}/${input.runId}`);
       const head = `${res.run.id} ${res.run.status}${runNote(res.run)} ${res.run.sourceKey ?? ''} "${res.run.sourceTitle}"${res.run.canReview ? ' - you can apply or reject it' : ''}`;
       const plan = res.ops !== null ? res.ops.flatMap(opLines) : res.planHidden === false ? ['(no plan: the run is still queued or ended before its plan was made)'] : ['(the plan is hidden: you cannot open its source)'];
       const sources = res.sources.length ? [`Sources: ${res.sources.map((s) => s.key ?? s.title).join(', ')}`] : [];
