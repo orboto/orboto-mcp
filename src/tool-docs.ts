@@ -25,7 +25,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_search_docs:
     'Full-text doc search with snippets.',
   orboto_critical_path:
-    'Blocking dependency chain of a project or milestone.',
+    'Blocking chain of a project or milestone.',
   /** ORB-2237 - shortened summaries that pay for `orboto_feedback_reply`; each tool's full text stays in `getToolDoc`. */
   orboto_agent_broadcast:
     'Message every agent in a workspace, project or topic scope.',
@@ -113,7 +113,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_wiki_ask:
     'Retrieval-augmented Q&A over the docs, or one space.',
   orboto_bulk_assign_tickets:
-    'Add `assigneeEmail` to every ticket in `ticketKeys` or `query`.',
+    'Add an assignee to many tickets (keys or query).',
   orboto_wiki_apply_plan:
     'Commit a planned wiki update.',
   orboto_ask_docs:
@@ -153,7 +153,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_work_session_start:
     'Take a ticket\'s work lease in a role and start its timer.',
   orboto_work_session_finish:
-    'End a work session: timer booked, lease released, evidence kept.',
+    'End a work session: book time, release the lease.',
   orboto_admin_translation_approve:
     'Approve an auto-translated ticket.',
   orboto_bulk_comment_tickets:
@@ -186,7 +186,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_download_backup:
     'A backup run as a base64 resource.',
   orboto_api_call:
-    'Escape hatch: one REST request to an endpoint without a named tool.',
+    'One REST request to an endpoint without a named tool.',
   orboto_agent_heartbeat:
     'Register or refresh this agent\'s presence and status.',
   orboto_update_public_holiday:
@@ -230,10 +230,21 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
     'Connector links: source link, list, health, sync.',
   orboto_ci_log:
     'CI log of a job (jobId) or of a run\'s jobs (runId).',
+  /** ORB-3505 - shorter wire summaries that pay for `orboto_ci_control` and the new CI parameters; each full text stays in `getToolDoc`. */
+  orboto_free_busy:
+    'Free/busy capacity of users.',
+  orboto_update_absence:
+    'Edit your absence request before review.',
+  orboto_admin_agent_drift_resolve:
+    'Mark an agent drift event handled.',
+  orboto_ci_artifacts:
+    'A CI run\'s artifacts.',
+  orboto_ci_control:
+    'Cancel, rerun or delete a CI run, job or artifact.',
   orboto_delete_doc_space:
     'DESTRUCTIVE - deletes the space and every doc in it.',
   orboto_list_git_app_installations:
-    'GitHub App installations and their allowed projects.',
+    'GitHub App installations and their projects.',
   orboto_list_ticket_dependencies:
     'A ticket\'s blockedBy and blocks dependencies.',
   orboto_ai_usage:
@@ -250,7 +261,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_knowledge_add:
     'File a durable fact in a project or the Operations wiki.',
   orboto_who:
-    'Live agent sessions and their role addresses (integrator@KEY).',
+    'Live agent sessions and their role addresses.',
   orboto_edit_doc_section:
     'Replace one doc section by heading.',
   /** ORB-3258 - shorter wire summaries that pay for `orboto_own_agents`; each tool's full text stays in `getToolDoc`. */
@@ -261,20 +272,12 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   /** ORB-3260 - shorter wire summaries that pay for the five time-without-a-ticket tools; each tool's full text stays in `getToolDoc`. */
   orboto_admin_user_access:
     'Access email to accounts, or a reset link to one.',
-  orboto_update_absence:
-    'Edit your absence request before review.',
   orboto_primer_fact_verify:
     'Pin or unpin a fact.',
-  orboto_admin_agent_drift_resolve:
-    'Mark an agent drift event handled.',
   orboto_update_check:
     'A checklist item\'s text, assignee or due date.',
   orboto_knowledge_find:
     'Wiki pages that answer a task.',
-  orboto_free_busy:
-    'Free/busy capacity of users.',
-  orboto_ci_artifacts:
-    'A CI run\'s artifacts.',
   orboto_update_agent_instruction:
     'Patch a rule block.',
   orboto_list_ticket_schedules:

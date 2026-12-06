@@ -338,6 +338,15 @@ afterEach(() => { vi.restoreAllMocks(); });
  * browserAllowedHosts wire texts of `orboto_update_project`: full =
  * 169,351 over HTTP and 169,391 on the stdio build, 9 chars free;
  * curated = 33,505.
+ * ORB-3505 added `orboto_ci_control` (full tier only) and gave `orboto_ci_status`
+ * `jobId` and `orboto_ci_log` `step`, `contentContains`, `ignoreCase` and
+ * `format` inside the ceiling: the CI tools carry no id pattern, string bound
+ * or selector text on the wire (the handlers check each id against the
+ * contract's CI_ID_PATTERN before it enters a path, the API bounds the rest),
+ * and 35 wire summaries in tool-docs.ts name the same thing in fewer words,
+ * each full text kept in getToolDoc (the pinned own_agents and wiki_runs
+ * sentences untouched): full = 169,348 over HTTP and 169,388 on the stdio
+ * build, 12 chars free; curated = 37,374.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

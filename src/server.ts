@@ -152,7 +152,7 @@ import { getChecklistsToolConfig, makeGetChecklistsHandler } from './tools/get-c
 import { listGitAppInstallationsToolConfig, makeListGitAppInstallationsHandler } from './tools/list-git-app-installations.js';
 import { gitRotateTokenToolConfig, makeGitRotateTokenHandler } from './tools/git-rotate-token.js';
 import { gitProbeToolConfig, makeGitProbeHandler } from './tools/git-probe.js';
-import { ciArtifactsToolConfig, ciLogToolConfig, ciStatusToolConfig, makeCiArtifactsHandler, makeCiLogHandler, makeCiStatusHandler } from './tools/ci.js';
+import { ciArtifactsToolConfig, ciControlToolConfig, ciLogToolConfig, ciStatusToolConfig, makeCiArtifactsHandler, makeCiControlHandler, makeCiLogHandler, makeCiStatusHandler } from './tools/ci.js';
 import { sentryToolConfig, makeSentryHandler } from './tools/sentry.js';
 import { connectorToolConfig, makeConnectorHandler } from './tools/connector.js';
 import { designToolConfig, makeDesignHandler } from './tools/design.js';
@@ -584,6 +584,7 @@ export async function buildOrbotoMcpServer(opts: BuildServerOptions): Promise<Mc
   reg('orboto_ci_status', ciStatusToolConfig, makeCiStatusHandler(client));
   reg('orboto_ci_log', ciLogToolConfig, makeCiLogHandler(client));
   reg('orboto_ci_artifacts', ciArtifactsToolConfig, makeCiArtifactsHandler(client));
+  reg('orboto_ci_control', ciControlToolConfig, makeCiControlHandler(client));
   reg('orboto_sentry', sentryToolConfig, makeSentryHandler(client));
   reg('orboto_connector', connectorToolConfig, makeConnectorHandler(client));
   reg('orboto_design', designToolConfig, makeDesignHandler(client));
