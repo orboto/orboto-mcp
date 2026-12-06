@@ -352,7 +352,9 @@ afterEach(() => { vi.restoreAllMocks(); });
  * the API resolves the key), and 22 wire summaries in tool-docs.ts name the
  * same thing in fewer words, each full text kept in getToolDoc (the pinned
  * lane, upload and attachment sentences untouched): full = 169,355 over HTTP
- * and 169,395 on the stdio build, 5 chars free; curated = 33,452.
+ * and 169,395 on the stdio build, 5 chars free; curated = 33,452. Rebased
+ * onto ORB-3455 and ORB-3456: full = 169,358 over HTTP and 169,398 on the
+ * stdio build, 2 chars free; curated = 33,478.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */
