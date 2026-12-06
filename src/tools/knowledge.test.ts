@@ -233,6 +233,19 @@ describe('ORB-2225 orboto_wiki_runs', () => {
     expect(shown).toContain('Sources: ACME-D20');
   });
 
+  it('ORB-3501 - show says a run has no plan when the route says the plan is not hidden, and hidden only when it is', async () => {
+    const run = '11111111-0000-4000-8000-000000000000';
+    const line = { id: run, kind: 'ingest', target: null, canReview: false, sourceKey: 'ACME-D30', sourceTitle: 'Weekly news', status: 'failed', error: 'The ingest plan answer was invalid (x)', createdAt: '2026-12-06T08:00:00Z' };
+    const get = vi.fn()
+      .mockResolvedValueOnce({ run: line, logLine: null, ops: null, planHidden: false, sources: [{ key: 'ACME-D30', title: 'Weekly news' }] })
+      .mockResolvedValueOnce({ run: { ...line, sourceKey: null, sourceTitle: '', error: null }, logLine: null, ops: null, planHidden: true, sources: [{ key: null, title: '' }] });
+    const handler = makeWikiRunsHandler({ get, post: vi.fn() } as unknown as OrbotoClient);
+    const none = textOf(await handler({ spaceId: 'ACME-S1', action: 'show', runId: run }));
+    expect(none).toContain('(no plan: the run is still queued or ended before its plan was made)');
+    expect(none).not.toContain('hidden');
+    expect(textOf(await handler({ spaceId: 'ACME-S1', action: 'show', runId: run }))).toContain('(the plan is hidden: you cannot open its source)');
+  });
+
   it('ORB-2802 - applies a pending run with an optional note and rejects one only with a reason', async () => {
     const run = '11111111-0000-4000-8000-000000000000';
     const post = vi.fn()

@@ -246,7 +246,7 @@ function queuedNote(r: { status: string; createdAt: string; queuedAt?: string | 
 
 export const wikiRunsToolConfig = {
   title: 'Wiki ingest runs',
-  description: 'List, show, retry, apply or reject (reason required) a wiki space\'s ingest runs. list names the wait and stall of a queued run, the error of a failed one and the plans waiting for review (pending_review); show gives one run\'s plan as a diff; retry reruns a failed or stalled run; apply or reject decides a pending_review run. Needs space:wiki-config.',
+  description: 'List, show, retry, apply or reject (reason required) a wiki space\'s ingest runs. list names the wait and stall of a queued run, the error of a failed one and the plans waiting for review (pending_review); show gives one run\'s plan as a diff to a reader of its source, the source\'s creator or a holder of space:wiki-config (a run without a plan says so); retry reruns a failed or stalled run; apply or reject decides a pending_review run. Needs space:wiki-config.',
   inputSchema: z.object({
     spaceId: z.string().min(1),
     action: z.enum(['list', 'show', 'retry', 'apply', 'reject']).optional(),
@@ -288,9 +288,9 @@ export function makeWikiRunsHandler(client: OrbotoClient) {
       return text(res.queued ? `Run ${res.runId} is queued for the ingest worker again.` : `Run ${res.runId} ran again: ${res.status}${res.error ? ` - ${res.error}` : ''}.`, res);
     }
     if (input.action === 'show') {
-      const res = await client.get<{ run: RunLine; logLine: string | null; ops: PlanOp[] | null; sources: Array<{ key: string | null; title: string }> }>(`${runs}/${input.runId}`);
+      const res = await client.get<{ run: RunLine; logLine: string | null; ops: PlanOp[] | null; planHidden?: boolean; sources: Array<{ key: string | null; title: string }> }>(`${runs}/${input.runId}`);
       const head = `${res.run.id} ${res.run.status}${runNote(res.run)} ${res.run.sourceKey ?? ''} "${res.run.sourceTitle}"${res.run.canReview ? ' - you can apply or reject it' : ''}`;
-      const plan = res.ops === null ? ['(the plan is hidden: you cannot open its source)'] : res.ops.flatMap(opLines);
+      const plan = res.ops !== null ? res.ops.flatMap(opLines) : res.planHidden === false ? ['(no plan: the run is still queued or ended before its plan was made)'] : ['(the plan is hidden: you cannot open its source)'];
       const sources = res.sources.length ? [`Sources: ${res.sources.map((s) => s.key ?? s.title).join(', ')}`] : [];
       return text([head, ...plan, ...sources, ...(res.logLine ? [`Log: ${res.logLine}`] : [])].join('\n'), res);
     }
