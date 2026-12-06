@@ -347,6 +347,12 @@ afterEach(() => { vi.restoreAllMocks(); });
  * each full text kept in getToolDoc (the pinned own_agents and wiki_runs
  * sentences untouched): full = 169,348 over HTTP and 169,388 on the stdio
  * build, 12 chars free; curated = 37,374.
+ * ORB-3505 on top of ORB-3260 (231 tools, full tier): the CI ids and the CI
+ * project key carry no string bound on the wire (the handler checks each id,
+ * the API resolves the key), and 22 wire summaries in tool-docs.ts name the
+ * same thing in fewer words, each full text kept in getToolDoc (the pinned
+ * lane, upload and attachment sentences untouched): full = 169,355 over HTTP
+ * and 169,395 on the stdio build, 5 chars free; curated = 33,452.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

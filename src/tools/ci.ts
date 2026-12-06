@@ -8,7 +8,7 @@ import type { CiActionResponse, CiArtifactListResponse, CiJobDetailResponse, CiL
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 /** The provider ids: numbers, a Bitbucket pipeline UUID, or `<parent>~<child>` (`CI_ID_PATTERN` of the contract), checked before an id enters a path. */
 const ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
-const id = z.string().max(128);
+const id = z.string();
 
 function checked(value: string | undefined, name: string): string | undefined {
   if (value !== undefined && !ID.test(value)) throw new Error(`${name} is not a CI id: letters, digits, . _ ~ - only.`);
@@ -19,7 +19,7 @@ export const MCP_LOG_TAIL = 200;
 
 /** The API bounds the selector, the ref and the log filters (`CiConnectionQuerySchema`, `CiLogQuerySchema`); the wire carries only their types. */
 const connection = {
-  projectKey: z.string().min(1).max(64),
+  projectKey: z.string(),
   repository: z.string().optional(),
   connectionId: z.string().optional(),
 };

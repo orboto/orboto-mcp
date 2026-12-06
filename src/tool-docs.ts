@@ -28,7 +28,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
     'Blocking chain of a project or milestone.',
   /** ORB-2237 - shortened summaries that pay for `orboto_feedback_reply`; each tool's full text stays in `getToolDoc`. */
   orboto_agent_broadcast:
-    'Message every agent in a workspace, project or topic scope.',
+    'Message every agent in a workspace, project or topic.',
   orboto_api_search:
     'Find the REST endpoint for what no named tool covers.',
   orboto_get_doc:
@@ -36,7 +36,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_primer_fact_list:
     'Project facts feeding the AI primer.',
   orboto_bulk_move_tickets:
-    'Move every matching ticket to the same status category.',
+    'Move matching tickets to one status category.',
   orboto_resolve_doc_smart_links:
     'Resolve smart links to their entities.',
   orboto_admin_translation_revert:
@@ -49,23 +49,23 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_delete_ticket:
     'DESTRUCTIVE, IRREVERSIBLE hard-delete of a ticket and its history.',
   orboto_lane_rereview:
-    'Ask a review lane to review a ticket\'s delivery again.',
+    'Have a review lane review a delivery again.',
   orboto_browser_grants:
     'Lend your paired browser to your agent; list, revoke.',
   orboto_wiki_plan_update:
     'Plan wiki page edits WITHOUT writing.',
   orboto_session_digest:
-    'What a session did: tickets, commits, receipts, claims, mail.',
+    'What a session did: tickets, commits, mail.',
   orboto_set_raci:
     'Set a person\'s RACI role on a ticket.',
   orboto_primer_fact_supersede:
-    'Replace a wrong fact; the old one stays in history.',
+    'Replace a wrong primer fact; history kept.',
   orboto_review_policy_check:
     'Read a ticket\'s review policy BEFORE spawning a review.',
   orboto_get_attachment:
     'Fetch an attachment\'s content by id.',
   orboto_admin_api_key_list:
-    'Every API key with owner, prefix, use and expiry.',
+    'Every API key with owner and expiry.',
   orboto_list_ticket_statuses:
     'A project\'s workflow statuses.',
   orboto_get_audit_log:
@@ -76,11 +76,11 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
     'A public URL as a SOURCE doc of the space.',
   /** ORB-3117 - shortened summaries that pay for `orboto_ai_reviewer`; each tool's full text stays in `getToolDoc`. */
   orboto_credential_agent_access:
-    'Agents that may reveal a credential, and candidates.',
+    'Agents allowed to reveal a credential.',
   orboto_ci_status:
     'CI runs of a commit, branch, tag or PR.',
   orboto_ingest_file:
-    'Upload a PDF, DOCX, Markdown or text file into `spaceId`.',
+    'Upload a PDF, DOCX, Markdown or text file as a doc.',
   orboto_update_company_closure:
     'Update a workspace-wide closure.',
   orboto_reset_agent_instruction:
@@ -88,17 +88,17 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_close_milestone:
     'As completed or archived.',
   orboto_secret_exposures:
-    'Secret guard incidents: masked preview, what to rotate.',
+    'Secret guard incidents and what to rotate.',
   orboto_upload_link:
     'Single-use upload link for a ticket or doc; give its URL to the person (50 MB, no login).',
   orboto_ingest_url:
-    'Store a public URL as a Markdown doc in `spaceId`.',
+    'Store a public URL as a Markdown doc.',
   orboto_work_session_claims_add:
     'Add resource claims to your session.',
   orboto_wiki_save_answer:
     'Save a wiki answer as a page with citations.',
   orboto_unclaim:
-    'Unassign yourself; the ticket goes back to `todo`.',
+    'Unassign yourself; the ticket returns to todo.',
   orboto_primer_fact_add:
     'Record a project fact with evidence.',
   orboto_edit_doc:
@@ -111,7 +111,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_import_cancel:
     'Cancel an import staging or a staged import.',
   orboto_wiki_ask:
-    'Retrieval-augmented Q&A over the docs, or one space.',
+    'Q&A over the docs, or one space, with sources.',
   orboto_bulk_assign_tickets:
     'Add an assignee to many tickets (keys or query).',
   orboto_wiki_apply_plan:
@@ -119,7 +119,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_ask_docs:
     'Ask the wiki through RAG.',
   orboto_move_doc:
-    'Reparent, reorder or move a doc into another space.',
+    'Reparent, reorder or move a doc.',
   orboto_delete_doc_comment:
     'DESTRUCTIVE - deletes a doc comment and every reply under it.',
   orboto_work_sessions:
@@ -131,7 +131,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_update_comment:
     'Edit a comment you wrote (super-admins: any).',
   orboto_work_session_claims_release:
-    'Drop some or all resource claims; lease and timer stay.',
+    'Drop resource claims; lease and timer stay.',
   orboto_agent_wakes:
     'Who woke this account\'s sessions and at what cost.',
   orboto_list_approvals:
@@ -145,7 +145,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_list_agent_instructions:
     'ADMIN: rule BLOCKS at a scope for editing, not rules to follow.',
   orboto_set_milestone:
-    'Move a ticket to another milestone, or off with null.',
+    'Set or clear (null) a ticket\'s milestone.',
   orboto_check_similar:
     'Duplicate check before orboto_create_ticket.',
   orboto_bulk_unassign_tickets:
@@ -157,7 +157,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_admin_translation_approve:
     'Approve an auto-translated ticket.',
   orboto_bulk_comment_tickets:
-    'Comment on every ticket in `ticketKeys` or `query`.',
+    'Comment on many tickets at once.',
   orboto_rule_proposal_accept:
     'Adopt a rule proposal, as is or edited.',
   orboto_list_docs_in_space:
@@ -182,7 +182,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_list_ticket_attachments:
     'A ticket\'s attachments with download URLs.',
   orboto_remove_ticket_dependency:
-    'Drop the edge from `ticketKey` to `dependsOnKey`.',
+    'Drop a ticket dependency.',
   orboto_download_backup:
     'A backup run as a base64 resource.',
   orboto_api_call:
@@ -196,7 +196,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_list_tickets:
     'A project\'s tickets by status, milestone or assignee.',
   orboto_query:
-    'Tickets matching an OQL (or Jira-style JQL) query.',
+    'Tickets matching an OQL or JQL query.',
   orboto_update_cross_project_link:
     'Toggle statusSyncEnabled on a cross-project link.',
   orboto_customer_report:
@@ -227,10 +227,14 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_lane_pause:
     'Pause a lane at its next turn boundary (session held) or resume it; orboto_lane_stop interrupts now.',
   orboto_connector:
-    'Connector links: source link, list, health, sync.',
+    'Connector links: link, list, health, sync.',
   orboto_ci_log:
-    'CI log of a job (jobId) or of a run\'s jobs (runId).',
+    'CI log of a job or of a run\'s jobs.',
   /** ORB-3505 - shorter wire summaries that pay for `orboto_ci_control` and the new CI parameters; each full text stays in `getToolDoc`. */
+  orboto_git_rotate_token:
+    'Replace a git connection\'s token (ssh: its key).',
+  orboto_feedback_reply:
+    'Post the public reply on a feedback ticket.',
   orboto_free_busy:
     'Free/busy capacity of users.',
   orboto_update_absence:

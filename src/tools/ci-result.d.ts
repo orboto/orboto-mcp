@@ -20,6 +20,7 @@ export interface CiCapabilityLimit {
 }
 
 export interface CiCapabilities {
+  runs: boolean;
   jobLogs: boolean;
   artifacts: boolean;
   reason: string | null;
@@ -98,6 +99,7 @@ export interface CiArtifactListResponse {
   connection: CiConnectionRef;
   runId: string;
   artifacts: Array<{ id: string; runId: string; name: string; sizeBytes: number | null; expired: boolean; createdAt: string | null; expiresAt: string | null }>;
+  capabilities: CiCapabilities;
 }
 
 export interface CiJobDetailResponse {
