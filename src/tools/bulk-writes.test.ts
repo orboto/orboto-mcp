@@ -244,9 +244,9 @@ describe('orboto_bulk_close_tickets', () => {
       { json: { ...ticket(1), status: 'WONT_FIX' } },
       { json: { ...ticket(2), status: 'WONT_FIX' } },
     ]);
-    const res = await makeBulkCloseTicketsHandler(client)({ ticketKeys: ['ACME-1', 'ACME-2'], resolution: 'duplicate' });
+    const res = await makeBulkCloseTicketsHandler(client)({ ticketKeys: ['ACME-1', 'ACME-2'], resolution: 'wont_fix' });
     expect(calls.filter((c) => c.url.includes('/ticket-statuses'))).toHaveLength(1);
-    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ statusId: 's-dup' }, { statusId: 's-dup' }]);
+    expect(calls.filter((c) => c.method === 'PATCH').map((c) => c.body)).toEqual([{ statusId: 's-wont' }, { statusId: 's-wont' }]);
     expect((res.structuredContent as { successful: string[] }).successful).toEqual(['ACME-1', 'ACME-2']);
   });
 

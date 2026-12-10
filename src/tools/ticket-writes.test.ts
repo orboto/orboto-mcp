@@ -163,16 +163,26 @@ describe('orboto_close_ticket resolution (ORB-3340)', () => {
       { json: { id: 'c1', content: 'dup', isInternal: false, createdAt: 'now' } },
       { json: { ...TICKET, status: 'WONT_FIX' } },
     ]);
-    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'duplicate', comment: 'Duplicate of ACME-2' });
-    expect(calls[3].body).toEqual({ statusId: 's-dup', doneGateOnly: true });
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'duplicate', duplicateOf: 'ACME-2', comment: 'Duplicate of ACME-2' });
+    expect(calls[3].body).toEqual({ statusId: 's-dup', duplicateOf: 'ACME-2', doneGateOnly: true });
     expect(calls[4].body).toEqual({ content: 'Duplicate of ACME-2' });
-    expect(calls[5].body).toEqual({ statusId: 's-dup' });
+    expect(calls[5].body).toEqual({ statusId: 's-dup', duplicateOf: 'ACME-2' });
   });
 
   it('duplicate falls back to the first wont_fix status when none is named Duplicate', async () => {
     const calls = stub([{ json: PROJ }, { json: TICKET }, { json: STATUSES.slice(0, 3) }, { json: { ...TICKET, status: 'WONT_FIX' } }]);
-    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'duplicate' });
-    expect(calls[3].body).toEqual({ statusId: 's-wont' });
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'duplicate', duplicateOf: 'ACME-2' });
+    expect(calls[3].body).toEqual({ statusId: 's-wont', duplicateOf: 'ACME-2' });
+  });
+
+  it('ORB-3516 - wont_fix skips the Duplicate status where it sorts first, and is refused where it is the only wont_fix status', async () => {
+    const first = stub([{ json: PROJ }, { json: TICKET }, { json: [STATUSES[1], STATUSES[3], STATUSES[2]] }, { json: { ...TICKET, status: 'WONT_FIX' } }]);
+    await makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'wont_fix' });
+    expect(first[3].body).toEqual({ statusId: 's-wont' });
+    const only = stub([{ json: PROJ }, { json: TICKET }, { json: [STATUSES[1], STATUSES[3]] }]);
+    await expect(makeCloseTicketHandler(client)({ ticketKey: 'ACME-1', resolution: 'wont_fix' }))
+      .rejects.toThrow('The only wont_fix status of the project is "duplicate", which closes a ticket as a duplicate and needs the ticket it repeats: close with resolution duplicate and duplicateOf <original>.');
+    expect(only.some((c) => c.method !== 'GET')).toBe(false);
   });
 
   it('a project without a wont_fix status is refused with its categories and nothing is written', async () => {

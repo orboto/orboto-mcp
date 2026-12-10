@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
-import { resolveTicketByKey, noTimeBody, runDoneGate, blockersHintOfBody, closeTarget, CLOSE_RESOLUTIONS, type CloseResolution, type CloseTarget, type TicketRow } from './shared.js';
+import { resolveTicketByKey, noTimeBody, runDoneGate, blockersHintOfBody, closeTarget, duplicateNeedsOriginal, CLOSE_RESOLUTIONS, type CloseResolution, type CloseTarget, type TicketRow } from './shared.js';
 import { isAlreadyAssigned, TicketTypeSchema } from './spec-schemas.js';
 
 const STATUS_CATEGORIES = ['todo', 'in_progress', 'in_review', 'done', 'wont_fix'] as const;
@@ -206,7 +206,7 @@ export function makeBulkMoveTicketsHandler(client: OrbotoClient) {
 export const bulkCloseTicketsToolConfig = {
   title: 'Close many tickets',
   description:
-    'Close every matching ticket, optionally with a shared `comment`; `resolution` done (default), wont_fix or duplicate as on `orboto_close_ticket` (ORB-3340). Mirrors `orboto.mjs bulk-close`. The close gate runs before the comment, so a refused close posts none. Each close stops your own timer and work sessions on the ticket (ORB-2687); `keepTimer` keeps them. An agent account closes only with booked time or `noTime`, the reason there is none (ORB-3101).',
+    'Close every matching ticket, optionally with a shared `comment`; `resolution` done (default) or wont_fix as on `orboto_close_ticket` (ORB-3340); duplicate is refused here, since each duplicate names its own original (`orboto_close_ticket` `duplicateOf`, ORB-3516). Mirrors `orboto.mjs bulk-close`. The close gate runs before the comment, so a refused close posts none. Each close stops your own timer and work sessions on the ticket (ORB-2687); `keepTimer` keeps them. An agent account closes only with booked time or `noTime`, the reason there is none (ORB-3101).',
   inputSchema: z.object({
     ticketKeys: TICKET_KEY_ARRAY,
     query: QUERY_SOURCE,
@@ -226,6 +226,7 @@ export function makeBulkCloseTicketsHandler(client: OrbotoClient) {
     query?: string;
     projectKey?: string; comment?: string; keepTimer?: boolean; noTime?: string; resolution?: CloseResolution; dryRun?: boolean;
   }): Promise<CallToolResult> => {
+    if (resolution === 'duplicate') return duplicateNeedsOriginal('orboto_bulk_close_tickets');
     const outcome = emptyOutcome(dryRun === true);
     const resolved = await resolveBatch(client, await targetKeys(client, { ticketKeys, query, projectKey }), outcome);
     const targets = new Map<string, Promise<CloseTarget>>();

@@ -108,16 +108,35 @@ export async function runDoneGate(
   await client.patch(`/projects/${ticket.projectId}/tickets/${ticket.id}`, { ...target, doneGateOnly: true, ...body });
 }
 
+/** ORB-3516 - a close as duplicate names the ticket it repeats; the server refuses the Duplicate status without it, so the tool answers before any request. */
+export function duplicateNeedsOriginal(tool: string): CallToolResult {
+  return {
+    content: [{ type: 'text', text: `resolution duplicate needs the ticket this one repeats: call orboto_close_ticket with duplicateOf (its key) for each duplicate. ${tool} sent nothing.` }],
+    structuredContent: { refused: 'duplicate_link_required' },
+    isError: true,
+  };
+}
+
+/** ORB-3516 - the refusal of a plain wont_fix close in a project whose only wont_fix status is the Duplicate status. */
+export const onlyDuplicateStatus = (name: string) =>
+  `The only wont_fix status of the project is "${name}", which closes a ticket as a duplicate and needs the ticket it repeats: close with resolution duplicate and duplicateOf <original>.`;
+
 export const CLOSE_RESOLUTIONS = ['done', 'wont_fix', 'duplicate'] as const;
 export type CloseResolution = typeof CLOSE_RESOLUTIONS[number];
 export type CloseTarget = { status: 'DONE' } | { statusId: string } | Record<string, never>;
 
-/** ORB-3340 - the status a close with this resolution moves to: done as before, wont_fix the first wont_fix status, duplicate the wont_fix status named Duplicate, else the first. */
+/**
+ * ORB-3340 - the status a close with this resolution moves to: done as before, duplicate the wont_fix status named Duplicate, else the first wont_fix status.
+ * ORB-3516 - wont_fix never picks the Duplicate status, which needs the original; a project whose only wont_fix status it is refuses with how to close as a duplicate.
+ */
 export async function closeTarget(client: OrbotoClient, projectId: string, resolution: CloseResolution | undefined): Promise<CloseTarget> {
   if (!resolution || resolution === 'done') return { status: 'DONE' };
   const statuses = await client.get<Array<{ id: string; name: string; category: string }>>(`/projects/${projectId}/ticket-statuses`);
   const wontFix = statuses.filter((s) => s.category === 'wont_fix');
-  const pick = (resolution === 'duplicate' ? wontFix.find((s) => s.name.trim().toLowerCase() === 'duplicate') : undefined) ?? wontFix[0];
+  const duplicate = wontFix.find((s) => s.name.trim().toLowerCase() === 'duplicate');
+  const plain = wontFix.find((s) => s !== duplicate);
+  const pick = (resolution === 'duplicate' ? duplicate : undefined) ?? plain;
+  if (!pick && duplicate) throw new Error(onlyDuplicateStatus(duplicate.name));
   if (!pick) {
     const has = statuses.map((s) => `"${s.name}" (${s.category})`).join(', ') || 'no statuses';
     throw new Error(`The project has no wont_fix status, so resolution ${resolution} has no target - it has ${has}.`);
@@ -213,6 +232,38 @@ export interface TicketRow {
   blocksOpenCount?: number;
   blocksOpen?: TicketDependencySummary[];
   workingNow?: TicketWorkingNowRow | null;
+  duplicateOf?: TicketDuplicateRef | null;
+  duplicateOfHidden?: boolean;
+  duplicatesCount?: number;
+  duplicates?: TicketDuplicateRef[];
+}
+
+/** ORB-3456, ORB-3516 - one end of a duplicate relation as the ticket answer names it (mirror of the `duplicateOf` and `duplicates` items of shared-schema `TicketSchema`). */
+export interface TicketDuplicateRef {
+  id: string;
+  ticketKey: string | null;
+  title: string;
+  projectId: string;
+}
+
+/** ORB-3516 - the agent-facing form of a duplicate reference. */
+export function duplicateRef(r: TicketDuplicateRef): { key: string | null; title: string } {
+  return { key: r.ticketKey, title: r.title };
+}
+
+/** ORB-3516 - the card lines of a duplicate relation: the original this ticket was closed as a duplicate of, and the tickets closed as duplicates of this one (the count covers the ones the reader may not see). */
+export function formatDuplicateLines(ticket: Pick<TicketRow, 'duplicateOf' | 'duplicateOfHidden' | 'duplicatesCount' | 'duplicates'>): string[] {
+  const name = (r: TicketDuplicateRef) => `[${r.ticketKey ?? r.id}] ${r.title}`.trim();
+  const lines: string[] = [];
+  if (ticket.duplicateOf) lines.push(`Duplicate of: ${name(ticket.duplicateOf)}`);
+  else if (ticket.duplicateOfHidden) lines.push('Duplicate of: a ticket you cannot see');
+  const total = ticket.duplicatesCount ?? 0;
+  if (total > 0) {
+    const shown = (ticket.duplicates ?? []).map(name);
+    const rest = total - shown.length;
+    lines.push(`Duplicates: ${total}${shown.length ? ` - ${shown.join(', ')}` : ''}${rest > 0 ? ` (${rest} not listed: hidden from you or past the first 20)` : ''}`);
+  }
+  return lines;
 }
 
 /** ORB-2830 - the holder of the ticket's live work-session lease, as the enriched ticket row carries it. */

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
 import { COMMENT_FULL_COUNT, fetchThread, selectComments, type ShownComment } from './comment-thread.js';
-import { formatDependencySummary, resolveTicketByKey, workingNowSummary, workingNowText, type TicketDependencySummary, type TicketRow } from './shared.js';
+import { duplicateRef, formatDependencySummary, formatDuplicateLines, resolveTicketByKey, workingNowSummary, workingNowText, type TicketDependencySummary, type TicketRow } from './shared.js';
 
 interface TicketSummaryRow {
   id: string;
@@ -175,6 +175,8 @@ export function makeGetTicketHandler(client: OrbotoClient) {
           openCount: full.blocksOpenCount ?? 0,
           tickets: (full.blocksOpen ?? []).map(dependencyEdge),
         },
+        ...(full.duplicateOf ? { duplicateOf: duplicateRef(full.duplicateOf) } : full.duplicateOfHidden ? { duplicateOfHidden: true } : {}),
+        ...((full.duplicatesCount ?? 0) > 0 ? { duplicates: { count: full.duplicatesCount, tickets: (full.duplicates ?? []).map(duplicateRef) } } : {}),
         ...(inc.has('children') ? {
           children: children.map((c) => ({
             key: c.ticketKey,
@@ -313,6 +315,7 @@ function formatTicket(
     ticket.webUrl ? `Link: ${ticket.webUrl}` : null,
     formatDependencySummary('Blocked by', ticket.blockedByOpenCount, ticket.blockedByOpen),
     formatDependencySummary('Blocks', ticket.blocksOpenCount, ticket.blocksOpen),
+    ...formatDuplicateLines(ticket),
   ].filter((s): s is string => s !== null);
 
   if (inc.has('children') && children.length > 0) {

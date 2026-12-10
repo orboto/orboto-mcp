@@ -33,7 +33,8 @@ it('closes as wont_fix and duplicate, posts "Duplicate of KEY" after the gate, f
     if (url === '/projects') res.end(JSON.stringify([{ id: PROJECT, key: 'ORB' }]));
     else if (url === `/projects/${PROJECT}/tickets/by-key/ORB-7`) res.end(JSON.stringify({ id: TICKET, ticketKey: 'ORB-7' }));
     else if (url === `/projects/${PROJECT}/tickets/by-key/ORB-8`) res.end(JSON.stringify({ id: OTHER, ticketKey: 'ORB-8' }));
-    else if (req.method === 'GET' && url === `/projects/${PROJECT}/tickets/${TICKET}`) res.end(JSON.stringify({ id: TICKET, ticketKey: 'ORB-7' }));
+    else if (req.method === 'GET' && url === `/projects/${PROJECT}/tickets/${TICKET}`) res.end(JSON.stringify({ id: TICKET, ticketKey: 'ORB-7', duplicatesCount: 2 }));
+    else if (req.method === 'DELETE' && url === `/projects/${PROJECT}/tickets/${TICKET}`) { res.statusCode = 204; res.end(); }
     else if (url === `/projects/${PROJECT}/ticket-statuses`) res.end(JSON.stringify(statuses));
     else if (req.method === 'POST' && url === `/tickets/${TICKET}/comments`) { res.statusCode = 201; res.end(JSON.stringify({ id: '44444444-4444-4444-8444-444444444444' })); }
     else if (req.method === 'PATCH' && url === `/projects/${PROJECT}/tickets/${TICKET}`) res.end(JSON.stringify({ id: TICKET, ticketKey: 'ORB-7', statusName: 'Closed', timerStopped: false, timerMinutes: 0, workSessionsFinished: 0 }));
@@ -100,8 +101,8 @@ it('closes as wont_fix and duplicate, posts "Duplicate of KEY" after the gate, f
 
     calls.length = 0;
     statuses = ALL.slice(0, 2);
-    expect((await run(['ticket', 'close', 'ORB-7', '--resolution', 'duplicate'])).code).toBe(0);
-    expect(writes()).toEqual([{ method: 'PATCH', body: { statusId: WONT } }]);
+    expect((await run(['ticket', 'close', 'ORB-7', '--resolution', 'duplicate', '--of', 'ORB-8'])).code).toBe(0);
+    expect(writes().at(-1)).toEqual({ method: 'PATCH', body: { statusId: WONT, duplicateOf: OTHER } });
 
     calls.length = 0;
     statuses = ALL.slice(0, 1);
@@ -111,10 +112,32 @@ it('closes as wont_fix and duplicate, posts "Duplicate of KEY" after the gate, f
     expect(writes()).toEqual([]);
 
     calls.length = 0;
-    for (const args of [['ticket', 'close', 'ORB-7', '--of', 'ORB-8'], ['ticket', 'close', 'ORB-7', '--resolution', 'wont_fix', '--of', 'ORB-8'], ['ticket', 'close', 'ORB-7', '--resolution', 'closed'], ['ticket', 'bulk-close', 'ORB-7', '--of', 'ORB-8']]) {
+    statuses = [ALL[0], ALL[2], ALL[1]];
+    expect((await run(['ticket', 'close', 'ORB-7', '--resolution', 'wont_fix'])).code).toBe(0);
+    expect(writes()).toEqual([{ method: 'PATCH', body: { statusId: WONT } }]);
+
+    calls.length = 0;
+    statuses = [ALL[0], ALL[2]];
+    const onlyDuplicate = await run(['ticket', 'close', 'ORB-7', '--resolution', 'wont_fix']);
+    expect(onlyDuplicate.code).toBe(1);
+    expect(onlyDuplicate.err).toContain('the only wont_fix status of the project is "Duplicate", which closes a ticket as a duplicate and needs the ticket it repeats');
+    expect(writes()).toEqual([]);
+
+    calls.length = 0;
+    const unconfirmed = await run(['delete-ticket', 'ORB-7']);
+    expect(unconfirmed.code).toBe(2);
+    expect(unconfirmed.err).toContain('2 tickets are closed as duplicates of ORB-7; they keep their status and lose the link.');
+    expect(calls.filter((c) => c.method === 'DELETE')).toEqual([]);
+    const deleted = await run(['delete-ticket', 'ORB-7', '--force']);
+    expect(deleted.code).toBe(0);
+    expect(JSON.parse(deleted.out)).toMatchObject({ deleted: true, duplicatesUnlinked: 2 });
+    statuses = ALL;
+
+    calls.length = 0;
+    for (const args of [['ticket', 'close', 'ORB-7', '--of', 'ORB-8'], ['ticket', 'close', 'ORB-7', '--resolution', 'wont_fix', '--of', 'ORB-8'], ['ticket', 'close', 'ORB-7', '--resolution', 'closed'], ['ticket', 'bulk-close', 'ORB-7', '--of', 'ORB-8'], ['ticket', 'close', 'ORB-7', '--resolution', 'duplicate'], ['ticket', 'bulk-close', 'ORB-7,ORB-9', '--resolution', 'duplicate']]) {
       const refused = await run(args);
       expect(refused.code).toBe(2);
-      expect(refused.err).toMatch(/--of names the ticket a duplicate repeats|--resolution must be one of done, wont_fix, duplicate/);
+      expect(refused.err).toMatch(/--of names the ticket a duplicate repeats|--resolution must be one of done, wont_fix, duplicate|--resolution duplicate needs the ticket this one repeats: --duplicate-of <key>/);
     }
     expect(calls).toEqual([]);
 
