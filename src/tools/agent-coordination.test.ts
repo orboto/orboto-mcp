@@ -15,6 +15,8 @@ import {
   NOTIFY_ROUTED_TO,
   agentHeartbeatToolConfig,
   agentNotifyToolConfig,
+  RECIPIENT_UNREACHABLE_NOTE,
+  recipientUnreachableText,
   reminderSentNotice,
   reminderTooSoonText,
   repeatedSendNotice,
@@ -604,6 +606,17 @@ describe('orboto_agent_notify dedupe and reminders (ORB-2563)', () => {
     const sent = JSON.parse(String((fetch as unknown as { mock: { calls: Array<[unknown, { body: string }]> } }).mock.calls[1]![1].body));
     expect(sent).toMatchObject({ remind: true, priority: 'urgent' });
     expect(sent).not.toHaveProperty('urgent');
+  });
+
+  it('ORB-3529 - turns the 404 recipient_unreachable into a tool error naming the shared-project rule and the ways on', async () => {
+    const refusal = JSON.stringify({ error: 'No account you share a project with has this address', errorKey: 'errors.agents.recipient_unreachable' });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ({ ok: false, status: 404, statusText: 'Not Found', json: async () => JSON.parse(refusal), text: async () => refusal }) as unknown as Response);
+    const res = await makeAgentNotifyHandler(client)({ targetEmail: 'stranger@example.com', subject: 'hi' });
+    expect(res.isError).toBe(true);
+    expect((res.content[0] as { text: string }).text).toBe(RECIPIENT_UNREACHABLE_NOTE);
+    expect(RECIPIENT_UNREACHABLE_NOTE).toContain('unknown address answers the same');
+    expect(recipientUnreachableText(new OrbotoApiError(404, JSON.stringify({ errorKey: 'errors.agents.message_project_not_found' }), 'http://x'))).toBeNull();
+    expect(agentNotifyToolConfig.description).toContain('shares a project');
   });
 
   it('turns the 429 reminder_too_soon into a tool error with the wait', () => {

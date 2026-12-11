@@ -4,7 +4,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildOrbotoMcpServer } from './server.js';
-import { CURATED_TOOLS, MINIMAL_TOOLS, resolveToolset, toolInToolset } from './toolset.js';
+import { CHANNEL_INSTRUCTIONS } from './inbox-channel.js';
+import { CHANNEL_TOOLSET_WAKE_INSTRUCTIONS, CURATED_TOOLS, MINIMAL_TOOLS, resolveToolset, toolInToolset } from './toolset.js';
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -153,5 +154,12 @@ describe('buildOrbotoMcpServer toolset gating', () => {
     };
     expect(await shown('minimal')).toBeUndefined();
     expect(await shown('curated')).toBe('Create a ticket');
+  });
+});
+
+describe('ORB-3529 - the standing reply instructions answer in the thread', () => {
+  it('name --thread and threadId, so a reply reaches a sender that shares no project', () => {
+    expect(CHANNEL_TOOLSET_WAKE_INSTRUCTIONS).toContain('`orboto agent-notify <email> <subject> --session <from_session> --thread <id>`');
+    expect(CHANNEL_INSTRUCTIONS).toContain('reply with orboto_agent_notify { threadId: id }');
   });
 });

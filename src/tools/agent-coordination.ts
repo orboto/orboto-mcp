@@ -293,10 +293,20 @@ export function reminderTooSoonText(err: OrbotoApiError): string | null {
   return `not sent: message ${body.errorParams?.messageId ?? '?'} was sent or reminded too recently; the next reminder is allowed in ${body.errorParams?.retryAfter ?? '?'} seconds.`;
 }
 
+/** ORB-3529 - an address outside the sender's shared projects answers like an unknown one; the CLI prints the same note. */
+export const RECIPIENT_UNREACHABLE_NOTE = 'not sent - no account you share a project with has this address (an unknown address answers the same); orboto_who lists whom you can reach, and a reply with threadId to mail you received and can still read goes through.';
+
+export function recipientUnreachableText(err: OrbotoApiError): string | null {
+  if (err.status !== 404) return null;
+  let body: { errorKey?: string };
+  try { body = JSON.parse(err.body); } catch { return null; }
+  return body.errorKey === 'errors.agents.recipient_unreachable' ? RECIPIENT_UNREACHABLE_NOTE : null;
+}
+
 export const agentNotifyToolConfig = {
   title: 'Notify an agent or user',
   description:
-    'Message an agent or user. `to` takes a role address integrator@KEY (every live session with that role on the project, any account), an account email or a session id; targetEmail names the account (with a role address it narrows to that account). kind: request|error = work inside the scope the recipient holds (request needs a target + outcome); info = information; complete = result (needs outcome). outcome: one sentence, 10 to 1000 characters; body: the plain text of the message (any length, lands in payload.body; payload may carry other JSON); threadId links a reply to the message it answers. toSessionRef (instance short id, session ref or id) reaches ONE session of the account; alone (no to, no targetEmail) a session id or short id addresses that session; project scopes an account message to sessions declared on it. A request to an account email without project or toSessionRef goes to its one live session, with several it is refused listing them (pick one with toSessionRef). A request no live session can receive is refused (no_recipient, naming the live sessions of the project; see orboto_who) unless queue: true holds it until a session declares the project; queued to a role address (worker@KEY) it waits for the first session that declares that role, and a queued request to an account address on the project of the owner address goes to the owner role. The answer names routedTo; routingNote "no session declared KEY" means nothing wakes - escalate. A request on a topic another role owns (orboto_who for) is refused; route: true sends it to the owner, forceTarget: true keeps the target. project is a key or UUID; senderRef defaults to this MCP session. An identical send (same recipient, project, kind, subject, payload; no threadId, no attachments) within the dedupe window (default 24 h) is not delivered again: the text says so and names the existing message. remind: true is a deliberate reminder of it (notifies again, at most one per 15 min, faster is refused with retryAfter); urgent: true is never suppressed and counts as a reminder. Loops and retries never set remind or urgent.',
+    'Message an agent or user. `to` takes a role address integrator@KEY (every live session with that role on the project, any account), an account email or a session id; targetEmail names the account (with a role address it narrows to that account). kind: request|error = work inside the scope the recipient holds (request needs a target + outcome); info = information; complete = result (needs outcome). outcome: one sentence, 10 to 1000 characters; body: the plain text of the message (any length, lands in payload.body; payload may carry other JSON); threadId links a reply to the message it answers. toSessionRef (instance short id, session ref or id) reaches ONE session of the account; alone (no to, no targetEmail) a session id or short id addresses that session; project scopes an account message to sessions declared on it. A request to an account email without project or toSessionRef goes to its one live session, with several it is refused listing them (pick one with toSessionRef). A request no live session can receive is refused (no_recipient, naming the live sessions of the project; see orboto_who) unless queue: true holds it until a session declares the project; queued to a role address (worker@KEY) it waits for the first session that declares that role, and a queued request to an account address on the project of the owner address goes to the owner role. The answer names routedTo; routingNote "no session declared KEY" means nothing wakes - escalate. A request on a topic another role owns (orboto_who for) is refused; route: true sends it to the owner, forceTarget: true keeps the target. project is a key or UUID; senderRef defaults to this MCP session. An email or session reaches only an account that shares a project with you (operators reach any; a threadId reply to mail from it you can still read gets through); an unknown address answers the same. An identical send (same recipient, project, kind, subject, payload; no threadId, no attachments) within the dedupe window (default 24 h) is not delivered again: the text says so and names the existing message. remind: true is a deliberate reminder of it (notifies again, at most one per 15 min, faster is refused with retryAfter); urgent: true is never suppressed and counts as a reminder. Loops and retries never set remind or urgent.',
   inputSchema: z.object({
     targetEmail: z.string().email().optional(),
     to: z.string().min(3).max(200).optional(),
@@ -331,7 +341,7 @@ export const agentNotifyToolConfig = {
 export const agentBroadcastToolConfig = {
   title: 'Broadcast to agents',
   description:
-    'Fan-out to every agent in a scope: workspace (all internal members), project (members of scopeId = project UUID) or topic (any string). Each recipient gets an inbox copy (orboto_messages, ackable); live subscribers also get a resources/updated push on orboto://broadcast/<scope>/<scope_id>. The scope replay keeps agent_broadcast_retention_days (default 7).',
+    'Fan-out to every agent in a scope: workspace (every mcp:use holder), project (members of scopeId = project UUID) or topic (any string). A workspace or topic broadcast reaches only accounts that share a project with you (operators reach all). Each recipient gets an inbox copy (orboto_messages, ackable); live subscribers also get a resources/updated push on orboto://broadcast/<scope>/<scope_id>. The scope replay keeps agent_broadcast_retention_days (default 7).',
   inputSchema: z.object({
     scopeType: z.enum(['workspace', 'project', 'topic']),
     scopeId: z.string().default(''),
@@ -422,7 +432,7 @@ export function makeAgentNotifyHandler(client: OrbotoClient) {
       const payload = body !== undefined ? { ...(rest.payload ?? {}), body: body.replace(/[\r\n]+$/, '') } : rest.payload;
       res = await client.post<NotifyResponse>('/v1/agent/notify', { ...rest, ...(payload ? { payload } : {}), ...(urgent ? { priority: NOTIFY_PRIORITIES[1] } : {}), senderRef, ownerCheck: 'refuse' }, { instanceToken: mcpInstanceToken(undefined, extra as { sessionId?: string } | undefined) });
     } catch (err) {
-      const refused = err instanceof OrbotoApiError ? noRecipientText(err) ?? ownerMismatchText(err) ?? reminderTooSoonText(err) : null;
+      const refused = err instanceof OrbotoApiError ? recipientUnreachableText(err) ?? noRecipientText(err) ?? ownerMismatchText(err) ?? reminderTooSoonText(err) : null;
       if (refused) return { isError: true, content: [{ type: 'text', text: refused }] };
       throw err;
     }

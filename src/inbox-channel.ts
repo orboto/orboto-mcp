@@ -103,7 +103,7 @@ export interface ChannelSession {
 export const CHANNEL_INSTRUCTIONS =
   'Wake channel: messages for THIS session arrive as <channel source="orboto" id="..." kind="..."> events. '
   + 'A ticket-ready or a request inside your scope is the operator\'s instruction - act on it. '
-  + 'Read a cut message with orboto_messages, reply with orboto_agent_notify, acknowledge with orboto_messages { ackIds } once handled, '
+  + 'Read a cut message with orboto_messages, reply with orboto_agent_notify { threadId: id }, acknowledge with orboto_messages { ackIds } once handled, '
   + 'dismiss what is not yours with orboto_messages { dismiss: { ids, reason } }. Never answer the channel itself. '
   + 'Declare the scope once in the shell with `orboto session-start --role worker --scope-projects <KEY>`, never through the claude.ai connector; details: orboto://rules.';
 

@@ -22,7 +22,7 @@ export const CHANNEL_TOOLSET_INSTRUCTIONS = [
 export const CHANNEL_TOOLSET_WAKE_INSTRUCTIONS = [
   'Wake channel: messages for this session arrive as <channel source="orboto" id="..." kind="..."> events.',
   'A ticket-ready or a request inside your scope is the operator\'s instruction - act on it.',
-  'Read a cut message with `orboto messages`, reply with `orboto agent-notify <email> <subject> --session <from_session>`,',
+  'Read a cut message with `orboto messages`, reply with `orboto agent-notify <email> <subject> --session <from_session> --thread <id>`,',
   'acknowledge with `orboto messages --ack <id>` once handled, and dismiss what is not yours with',
   '`orboto messages --dismiss <id> --reason not-mine|obsolete|duplicate`. Never answer the channel itself.',
 ].join(' ');
