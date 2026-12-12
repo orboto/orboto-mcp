@@ -9,6 +9,7 @@ interface AiStatusResponse {
   configured: boolean;
   embeddingsConfigured: boolean;
   visionEnabled?: boolean;
+  providerQuotaExhausted?: boolean;
 }
 
 export const aiStatusToolConfig = {
@@ -32,6 +33,7 @@ export function makeAiStatusHandler(client: OrbotoClient) {
     lines.push(`Chat / completion AI: ${status.configured ? 'configured' : 'NOT configured'}`);
     lines.push(`Embeddings: ${status.embeddingsConfigured ? 'configured' : 'NOT configured'}`);
     lines.push(`Vision (image attachments): ${visionEnabled ? 'enabled' : 'disabled'}`);
+    if (status.providerQuotaExhausted) lines.push('PROVIDER QUOTA EXHAUSTED: the AI provider reports its quota or usage limit as used up; AI calls fail until it resets or an admin raises the plan (provider text: orboto_embedding_status).');
     if (!status.configured) {
       lines.push('');
       lines.push('AI-gated operations (skill `ask-docs`, summarisation, suggest-*, etc.) will fail with a 400 until the workspace operator configures an AI provider in Admin → AI Settings.');

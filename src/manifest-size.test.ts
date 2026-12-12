@@ -355,6 +355,12 @@ afterEach(() => { vi.restoreAllMocks(); });
  * and 169,395 on the stdio build, 5 chars free; curated = 33,452. Rebased
  * onto ORB-3455 and ORB-3456: full = 169,358 over HTTP and 169,398 on the
  * stdio build, 2 chars free; curated = 33,478.
+ * ORB-3546 gave `orboto_ai_usage` `byAccount` and the spend guard in its
+ * text, no new tool (the spend-guard and usage-report routes are admin tail
+ * endpoints, reached with orboto_api_call per ORB-1520), inside the ceiling:
+ * its `start` wire text names `end` too and `end` carries none: full =
+ * 169,341 over HTTP and 169,381 on the stdio build, 19 chars free; curated
+ * = 33,478.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

@@ -46,4 +46,10 @@ describe('tools/ai-status', () => {
     expect(text).toContain('Chat / completion AI: NOT configured');
     expect(text).toContain('AI-gated operations');
   });
+
+  it('ORB-3546 - names an exhausted provider quota', async () => {
+    mockFetch({ configured: true, embeddingsConfigured: true, visionEnabled: false, providerQuotaExhausted: true });
+    const result = await makeAiStatusHandler(client)();
+    expect((result.content[0] as { text: string }).text).toContain('PROVIDER QUOTA EXHAUSTED');
+  });
 });

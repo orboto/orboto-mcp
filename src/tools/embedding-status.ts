@@ -33,6 +33,7 @@ interface EmbeddingStatusResponse {
   lastEmbeddedAt: string | null;
   stalled: boolean;
   stalledMinutes: number | null;
+  providerQuota?: { exhausted: boolean; since: string | null; provider: string | null; model: string | null; operation: string | null; providerText: string | null };
 }
 
 export const embeddingStatusToolConfig = {
@@ -72,6 +73,11 @@ export function makeEmbeddingStatusHandler(client: OrbotoClient) {
     const s = await client.get<EmbeddingStatusResponse>('/admin/ai/embedding-status');
     const o = s.coverage.overall;
     const lines: string[] = [];
+    const quota = s.providerQuota;
+    if (quota?.exhausted) {
+      lines.push(`PROVIDER QUOTA EXHAUSTED since ${quota.since ?? 'unknown'} (${quota.provider ?? 'provider'} ${quota.model ?? ''}, last seen on ${quota.operation ?? 'an AI call'}): "${quota.providerText ?? ''}". Every AI call fails until the provider resets the limit or the plan is raised; background AI work is paused. orboto_ai_usage shows the spend guard and, with byAccount, who used the key.`);
+      lines.push('');
+    }
     if (!s.configured) {
       lines.push('Embeddings: NOT configured - no embedding provider set in Admin → AI Settings.');
     } else {

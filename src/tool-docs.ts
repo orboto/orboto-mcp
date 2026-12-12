@@ -252,7 +252,7 @@ const SUMMARY_OVERRIDES: Record<string, string> = {
   orboto_list_ticket_dependencies:
     'A ticket\'s blockedBy and blocks dependencies.',
   orboto_ai_usage:
-    'AI calls, tokens and errors over a date range.',
+    'AI usage, budgets and quota by date range.',
   orboto_rule_proposal_reject:
     'Reject a rule proposal, with a reason.',
   orboto_message_work:
