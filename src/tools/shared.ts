@@ -167,6 +167,8 @@ export interface ProjectRow {
   internal?: boolean;
   failingTestPattern?: string | null;
   duplicateBlockThreshold?: number | null;
+  /** ORB-3556 - the project's test management module. */
+  testManagementEnabled?: boolean;
 }
 
 export async function resolveProjectByKey(

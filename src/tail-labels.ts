@@ -53,6 +53,7 @@ export const TAIL_LABELS: readonly TailLabel[] = [
   { method: 'PUT', path: new RegExp(`^/admin/agents/identities/${SEG}/query-rate-limit$`), label: 'orboto_agent_query_rate_limit' },
   { method: 'POST', path: /^\/knowledge\/import-local$/, label: 'orboto_knowledge_import_local' },
   { method: 'POST', path: new RegExp(`^/docs/${SEG}/merge-into$`), label: 'orboto_wiki_merge' },
+  { method: 'GET', path: new RegExp(`^/projects/${SEG}/test-management$`), label: 'orboto_test_management' },
   { method: 'GET', path: /^\/users\/me\/(notification-channels|notification-channel-subscriptions|push\/subscriptions|push\/config)$/, label: 'orboto_notification_channels' },
   { method: 'POST', path: new RegExp(`^/users/me/(notification-channels/${SEG}/verify|push/test)$`), label: 'orboto_notification_channel_test' },
 ];

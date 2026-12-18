@@ -5,10 +5,10 @@ export type TicketSpecState = z.infer<typeof TicketSpecStateSchema>;
 /** ORB-2546 - mirror of TicketListSortSchema in @orboto/shared-schema (the MCP package does not depend on it; drift test in phase-b-tools.test.ts). */
 export const TicketListSortSchema = z.enum(['updated', 'created']);
 export type TicketListSort = z.infer<typeof TicketListSortSchema>;
-/** ORB-3399 - mirror of TicketTypeEnum in @orboto/shared-schema, in wire order (drift test in ticket-type-drift.test.ts); a decision is a question to a person. */
-export const TicketTypeSchema = z.enum(['task', 'bug', 'story', 'epic', 'decision']);
+/** ORB-3399, ORB-3556 - mirror of TicketTypeEnum in @orboto/shared-schema (drift test in ticket-type-drift.test.ts); a decision is a question to a person, a test a test case (only while the project's test management is on). */
+export const TicketTypeSchema = z.enum(['task', 'bug', 'story', 'epic', 'decision', 'test']);
 export type TicketType = z.infer<typeof TicketTypeSchema>;
-/** Mirror of WorkTicketTypeEnum: the types `requiredTypes` takes, never `decision`. */
+/** Mirror of WorkTicketTypeEnum: the types `requiredTypes` takes, never `decision` or `test`. */
 export const WorkTicketTypeSchema = z.enum(['epic', 'story', 'task', 'bug']);
 export const ProjectSpecSettingsSchema = z.object({
   enabled: z.boolean().optional(),

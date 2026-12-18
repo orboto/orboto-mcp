@@ -197,7 +197,7 @@ export const editDocToolConfig = {
   inputSchema: z.object({
     docId: z.string().min(1).describe(DOC_ID_PARAM),
     edits: z.array(z.object({
-      oldString: z.string().min(1).describe('Exact substring to replace. Must be unique in the doc unless replaceAll.'),
+      oldString: z.string().min(1).describe('Exact substring; unique in the doc unless replaceAll.'),
       newString: z.string().describe('May be empty to delete.'),
       replaceAll: z.boolean().optional(),
     })).min(1).max(100).describe('Applied sequentially; edit N sees the result of edits 0..N-1.'),

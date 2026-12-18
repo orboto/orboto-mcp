@@ -599,7 +599,7 @@ export const resolveDocSmartLinksToolConfig = {
   inputSchema: z.object({
     items: z.array(z.object({
       type: z.enum(['doc', 'ticket', 'milestone', 'project', 'commit']),
-      id: z.string().min(1).max(64).describe('UUID for the entity types; full or short hex hash for commit.'),
+      id: z.string().min(1).max(64).describe('UUID; for a commit its full or short hex hash.'),
     })).min(1).max(200),
   }).shape,
   annotations: { readOnlyHint: true, idempotentHint: true },

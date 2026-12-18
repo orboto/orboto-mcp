@@ -105,7 +105,7 @@ export const apiCallToolConfig = {
   inputSchema: z.object({
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
     path: z.string().min(1).max(500)
-      .describe('Route path, e.g. "/projects/<uuid>/milestones". No query string.'),
+      .describe('E.g. "/projects/<uuid>/milestones", no query string.'),
     query: boundedRecord(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string()).max(200)]), 100).optional(),
     body: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown()), z.string(), z.number(), z.boolean()]).optional()
       .describe('A real object/array, not a string.'),

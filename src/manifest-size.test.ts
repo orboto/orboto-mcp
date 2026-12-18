@@ -361,6 +361,15 @@ afterEach(() => { vi.restoreAllMocks(); });
  * its `start` wire text names `end` too and `end` carries none: full =
  * 169,341 over HTTP and 169,381 on the stdio build, 19 chars free; curated
  * = 33,478.
+ * ORB-3556 added the ticket type `test` to the four type enums and
+ * `patch.testManagementEnabled` (no wire text) to `orboto_update_project`,
+ * no new tool (GET /projects/:projectId/test-management is a tail endpoint),
+ * inside the ceiling, paid for by five parameter texts that said twice what
+ * the name or the rest of the text says (api_call and api_search `path`,
+ * edit_doc `oldString`, resolve_doc_smart_links `id`, update_milestone
+ * `customerSummary`); the project key change keeps its full texts: full =
+ * 169,352 over HTTP and 169,392 on the stdio build, 8 chars free; curated =
+ * 33,478.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

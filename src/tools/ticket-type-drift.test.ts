@@ -40,10 +40,12 @@ describe('ORB-3399 - ticket type mirrors', () => {
     expect(TicketTypeSchema.options).toContain('decision');
   });
 
-  it('WorkTicketTypeSchema is the shared enum without decision, and requiredTypes refuses decision', () => {
-    expect(normalize).toContain("export const WorkTicketTypeEnum = TicketTypeEnum.exclude(['decision']);");
-    expect(sorted(WorkTicketTypeSchema.options)).toEqual(sorted(sharedTypes().filter((type) => type !== 'decision')));
+  it('WorkTicketTypeSchema is the shared enum without decision and test, and requiredTypes refuses both (ORB-3556)', () => {
+    expect(normalize).toContain("export const WorkTicketTypeEnum = TicketTypeEnum.exclude(['decision', 'test']);");
+    expect(sorted(WorkTicketTypeSchema.options)).toEqual(sorted(sharedTypes().filter((type) => type !== 'decision' && type !== 'test')));
     expect(ProjectSpecSettingsSchema.safeParse({ requiredTypes: ['decision'] }).success).toBe(false);
+    expect(ProjectSpecSettingsSchema.safeParse({ requiredTypes: ['test'] }).success).toBe(false);
+    expect(TicketTypeSchema.options).toContain('test');
   });
 
   it('the four tools that write a type accept decision', () => {

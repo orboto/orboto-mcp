@@ -51,6 +51,7 @@ export function makeGetProjectHandler(client: OrbotoClient) {
       '',
       `Labels: ${labels.map((l) => l.name).join(', ') || '(none)'}`,
       project.raciEnabled ? 'RACI: enabled' : null,
+      project.testManagementEnabled ? 'Test management: enabled' : null,
       '',
       `Members (${members.length}):`,
       ...members.map((m) => {
@@ -69,6 +70,7 @@ export function makeGetProjectHandler(client: OrbotoClient) {
           status: project.status,
           description: project.description,
           raciEnabled: project.raciEnabled ?? false,
+          testManagementEnabled: project.testManagementEnabled ?? false,
         },
         milestones,
         labels,

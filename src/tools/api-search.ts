@@ -52,7 +52,7 @@ export const apiSearchToolConfig = {
     query: z.string().min(1).max(200).optional()
       .describe('Free-text search; mutually exclusive with path.'),
     path: z.string().max(300).optional()
-      .describe('Path for detail mode, e.g. "/projects/{id}". Needs method.'),
+      .describe('Detail mode, e.g. "/projects/{id}"; needs method.'),
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional(),
     limit: z.number().int().min(1).max(20).default(8),
   }).shape,

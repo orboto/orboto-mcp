@@ -19,7 +19,7 @@ type LocaleCode = (typeof LOCALE_CODES)[number];
 export const updateProjectToolConfig = {
   title: 'Update a project',
   description:
-    'Patch a project; set at least one field. `status` archived or closed leaves rotation. `description` null clears. `language` null inherits. `browserAllowedHosts`: the hosts its orboto browser sessions may act on beyond the default. `noLaneReason`: no headless lane needed (bots work interactively); null clears. `failingTestPattern`: test-name lock regex; null turns it off. `duplicateBlockThreshold` (ORB-3456): the duplicate-block threshold of this project, 0 to 1 (0 = off here); null inherits the workspace value. A new `key` goes alone in the patch and is a dry run that answers what would change; to apply it, send the current key, typed by the user, as `confirmProjectKey` and set `rewriteExistingTickets` (true moves every ticket, doc, milestone and space key, old ticket keys stay as aliases).',
+    'Patch a project; set at least one field. `status` archived or closed leaves rotation. `description` null clears. `language` null inherits. `browserAllowedHosts`: the hosts its orboto browser sessions may act on beyond the default. `noLaneReason`: no headless lane needed (bots work interactively); null clears. `failingTestPattern`: test-name lock regex; null turns it off. `duplicateBlockThreshold` (ORB-3456): the duplicate-block threshold of this project, 0 to 1 (0 = off here); null inherits the workspace value. `testManagementEnabled`: test management on or off; off keeps every test. A new `key` goes alone in the patch and is a dry run that answers what would change; to apply it, send the current key, typed by the user, as `confirmProjectKey` and set `rewriteExistingTickets` (true moves every ticket, doc, milestone and space key, old ticket keys stay as aliases).',
   inputSchema: z.object({
     projectKey: z.string().min(1).describe('Current key.'),
     confirmProjectKey: z.string().min(1).optional()
@@ -43,6 +43,7 @@ export const updateProjectToolConfig = {
         .describe('Extra browser hosts; replaces, [] clears.'),
       failingTestPattern: z.string().nullable().optional(),
       duplicateBlockThreshold: z.number().nullable().optional(),
+      testManagementEnabled: z.boolean().optional(),
     }).refine((p) => Object.keys(p).length > 0, { message: 'patch must include at least one field' }),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
@@ -76,6 +77,7 @@ export function makeUpdateProjectHandler(client: OrbotoClient) {
       browserAllowedHosts?: string[];
       failingTestPattern?: string | null;
       duplicateBlockThreshold?: number | null;
+      testManagementEnabled?: boolean;
     };
   }): Promise<CallToolResult> => {
     const { key, ...rest } = patch;
@@ -108,6 +110,7 @@ export function makeUpdateProjectHandler(client: OrbotoClient) {
         browserAllowedHosts: updated.browserAllowedHosts ?? [],
         failingTestPattern: updated.failingTestPattern ?? null,
         duplicateBlockThreshold: updated.duplicateBlockThreshold ?? null,
+        testManagementEnabled: updated.testManagementEnabled ?? false,
         spec: updated.spec,
       },
     };
