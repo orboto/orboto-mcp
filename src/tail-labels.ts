@@ -59,6 +59,13 @@ export const TAIL_LABELS: readonly TailLabel[] = [
   { method: 'GET', path: new RegExp(`^/projects/${SEG}/tickets/${SEG}/coverage$`), label: 'orboto_test_coverage' },
   { method: 'POST', path: new RegExp(`^/projects/${SEG}/tickets/${SEG}/coverage$`), label: 'orboto_test_coverage' },
   { method: 'DELETE', path: new RegExp(`^/projects/${SEG}/tickets/${SEG}/coverage/${SEG}$`), label: 'orboto_test_coverage' },
+  { method: 'GET', path: new RegExp(`^/projects/${SEG}/test-cycles(/${SEG}(/(executions|folders))?)?$`), label: 'orboto_test_cycle' },
+  { method: 'POST', path: new RegExp(`^/projects/${SEG}/test-cycles(/${SEG}/tests)?$`), label: 'orboto_test_cycle' },
+  { method: 'PATCH', path: new RegExp(`^/projects/${SEG}/test-cycles/${SEG}(/executions)?$`), label: 'orboto_test_cycle' },
+  { method: 'DELETE', path: new RegExp(`^/projects/${SEG}/test-cycles/${SEG}(/executions)?$`), label: 'orboto_test_cycle' },
+  { method: 'PUT', path: new RegExp(`^/projects/${SEG}/test-cycles/${SEG}/folders$`), label: 'orboto_test_cycle' },
+  { method: 'GET', path: new RegExp(`^/projects/${SEG}/test-(statuses|environments|folders)$`), label: 'orboto_test_settings' },
+  { method: 'PUT', path: new RegExp(`^/projects/${SEG}/test-(statuses|environments|folders)$`), label: 'orboto_test_settings' },
   { method: 'GET', path: /^\/users\/me\/(notification-channels|notification-channel-subscriptions|push\/subscriptions|push\/config)$/, label: 'orboto_notification_channels' },
   { method: 'POST', path: new RegExp(`^/users/me/(notification-channels/${SEG}/verify|push/test)$`), label: 'orboto_notification_channel_test' },
 ];
