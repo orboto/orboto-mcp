@@ -16,6 +16,7 @@ export interface UnassignedTimeEntry {
   description: string | null;
   timesheetId: string | null;
   source: 'lease' | 'timer' | 'manual' | null;
+  createdAt: string;
 }
 
 /** Mirrors `UnassignedTimerSchema` of shared-schema, pinned by the drift test. */
@@ -28,7 +29,7 @@ export interface UnassignedTimer {
   description: string | null;
 }
 
-export const UNASSIGNED_TIME_ENTRY_KEYS = ['id', 'userId', 'durationMinutes', 'loggedAt', 'description', 'timesheetId', 'source'] as const;
+export const UNASSIGNED_TIME_ENTRY_KEYS = ['id', 'userId', 'durationMinutes', 'loggedAt', 'description', 'timesheetId', 'source', 'createdAt'] as const;
 export const UNASSIGNED_TIMER_KEYS = ['id', 'userId', 'startedAt', 'pausedAt', 'accumulatedSeconds', 'description'] as const;
 /** Mirrors `ASSIGN_TIME_ENTRIES_MAX` of shared-schema. */
 export const ASSIGN_TIME_ENTRIES_MAX = 500;

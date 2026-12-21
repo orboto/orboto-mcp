@@ -28,7 +28,7 @@ function stub(responses: unknown[]) {
 }
 
 const client = new OrbotoClient({ baseUrl: 'https://orboto.example.com', apiKey: 'orb_x' });
-const ENTRY = { id: '11111111-1111-4111-8111-111111111111', userId: 'u1', durationMinutes: 30, loggedAt: '2026-06-10T09:00:00Z', description: 'reading', timesheetId: null, source: 'manual' };
+const ENTRY = { id: '11111111-1111-4111-8111-111111111111', userId: 'u1', durationMinutes: 30, loggedAt: '2026-06-10T09:00:00Z', description: 'reading', timesheetId: null, source: 'manual', createdAt: '2026-06-10T09:00:05Z' };
 const PROJ = { id: 'p1', key: 'ACME', name: 'Acme', description: null, status: 'active' };
 const TICKET = { id: 't1', projectId: 'p1', ticketKey: 'ACME-1', title: 'Bug' };
 
