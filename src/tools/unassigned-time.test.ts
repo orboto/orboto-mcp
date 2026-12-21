@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrbotoClient } from '../orboto-client.js';
+import { withMetrics } from '../with-metrics.js';
 import { CURATED_TOOLS, MINIMAL_TOOLS, UNASSIGNED_TIME_CURATED } from '../toolset.js';
 import {
   ASSIGN_TIME_ENTRIES_MAX, UNASSIGNED_TIME_ENTRY_KEYS, UNASSIGNED_TIMER_KEYS,
@@ -114,6 +115,22 @@ describe('ORB-3260 - unassigned time tools', () => {
     stub([[PROJ], TICKET, { results, assigned: 1 }]);
     const out = await makeAssignTimeEntriesHandler(client)({ ticketKey: 'ACME-1', entryIds: [ENTRY.id, 'x'] });
     expect(out.structuredContent).toMatchObject({ assigned: 1, results, nextCursor: null });
+  });
+
+  it('ORB-3607 - a note the secret guard refuses comes back as the 422 with the refusal text, nothing logged', async () => {
+    const refusal = { error: 'Store the value in the credential vault and reference it as [[secret:KEY]] (ORB-2230); content carries the location of a credential, never its value.', errorKey: 'errors.content.secret_refused', findings: [{ class: 'labelled_value', line: 1, column: 15, preview: 'Xk…', length: 16, field: 'description' }] };
+    const posted: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const instrument = url.toString().includes('/admin/mcp/instrument');
+      if (!instrument) posted.push(url.toString());
+      return { ok: instrument, status: instrument ? 201 : 422, statusText: '', headers: new Headers(), json: async () => (instrument ? {} : refusal), text: async () => (instrument ? '{}' : JSON.stringify(refusal)) } as unknown as Response;
+    });
+    const out = await withMetrics(client, 'orboto_log_unassigned_time', undefined, makeLogUnassignedTimeHandler(client))({ durationMinutes: 30, description: 'vpn password: Xk9#mQ2vLp7rT4wZ' });
+    expect(posted).toEqual(['https://orboto.example.com/time-entries/unassigned']);
+    expect(out.isError).toBe(true);
+    const text = (out.content[0] as { text: string }).text;
+    expect(text).toContain('orboto API error 422');
+    expect(text).toContain('Store the value in the credential vault');
   });
 
   it('annotates each tool for its worst call', () => {

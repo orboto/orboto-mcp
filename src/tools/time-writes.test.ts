@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrbotoClient } from '../orboto-client.js';
+import { withMetrics } from '../with-metrics.js';
 import {
   makeTimerStartHandler, makeTimerStopHandler, makeLogTimeHandler,
   makeListTimeEntriesHandler, makeEditTimeEntryHandler, makeDeleteTimeEntryHandler, TIME_ENTRY_SOURCES,
@@ -129,6 +130,24 @@ describe('orboto_log_time', () => {
       ticketKey: 'ACME-1', durationMinutes: 30, loggedAt: '2026-04-20T10:00:00Z',
     });
     expect(calls[2].body).toEqual({ durationMinutes: 30, loggedAt: '2026-04-20T10:00:00Z' });
+  });
+});
+
+describe('orboto_log_time and the secret guard (ORB-3607)', () => {
+  it('a note the secret guard refuses comes back as the 422 with the refusal text', async () => {
+    const refusal = { error: 'Store the value in the credential vault and reference it as [[secret:KEY]] (ORB-2230); content carries the location of a credential, never its value.', errorKey: 'errors.content.secret_refused', findings: [{ class: 'labelled_value', line: 1, column: 15, preview: 'Xk…', length: 16, field: 'description' }] };
+    const answers: unknown[] = [PROJ, TICKET];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const instrument = url.toString().includes('/admin/mcp/instrument');
+      const json = instrument ? {} : answers.shift() ?? refusal;
+      const ok = instrument || json !== refusal;
+      return { ok, status: ok ? 200 : 422, statusText: '', headers: new Headers(), json: async () => json, text: async () => JSON.stringify(json) } as unknown as Response;
+    });
+    const out = await withMetrics(client, 'orboto_log_time', undefined, makeLogTimeHandler(client))({ ticketKey: 'ACME-1', durationMinutes: 60, description: 'vpn password: Xk9#mQ2vLp7rT4wZ' });
+    expect(out.isError).toBe(true);
+    const text = (out.content[0] as { text: string }).text;
+    expect(text).toContain('orboto API error 422');
+    expect(text).toContain('Store the value in the credential vault');
   });
 });
 
