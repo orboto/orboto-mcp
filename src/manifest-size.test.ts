@@ -370,6 +370,11 @@ afterEach(() => { vi.restoreAllMocks(); });
  * `customerSummary`); the project key change keeps its full texts: full =
  * 169,352 over HTTP and 169,392 on the stdio build, 8 chars free; curated =
  * 33,478.
+ * ORB-3283 gave `orboto_list_users` the boolean `seat` filter (only seat
+ * holders or only free accounts) and paid for it in the same tool: its
+ * `limit` carries no bound on the wire (`GET /admin/users` refuses a value
+ * outside 1 to 100 with 400): full = 169,352 over HTTP and 169,392 on the
+ * stdio build, 8 chars free; curated unchanged.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

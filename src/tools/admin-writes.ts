@@ -19,6 +19,8 @@ interface UserRow {
   purpose?: string | null;
   systemAccount?: string;
   reservedAddress?: boolean;
+  /** ORB-3283 - mirror of AdminUserSchema.holdsSeat in @orboto/shared-schema (identity.ts); admin-writes.test.ts pins the two. */
+  holdsSeat?: boolean;
 }
 
 interface AuditEntry {
@@ -67,11 +69,12 @@ export const ADMIN_USERS_SORT_KEYS = ['name', 'email', 'status', 'lastActive', '
 export const listUsersToolConfig = {
   title: 'List users (admin)',
   description:
-    'All workspace users. Super-admin only. Useful for AI agents that need to look up an email beyond their visible project members (e.g. to assign someone who isn\'t on the current project yet). `search` matches a substring of fullName or email (default limit 50). Imported placeholder users (`*@imported.ghost`) are hidden by default; set `showGhosts=true` to include them. `sort` (name, email, status, lastActive, joined) with `order` (asc, the default, or desc) orders the list; without `sort` it is newest first. A never-active account comes last in both directions of lastActive.',
+    'All workspace users. Super-admin only. Useful for AI agents that need to look up an email beyond their visible project members (e.g. to assign someone who isn\'t on the current project yet). `search` matches a substring of fullName or email (default limit 50). Imported placeholder users (`*@imported.ghost`) are hidden by default unless they hold a seat; set `showGhosts=true` to include them. Each user says whether it holds a billable seat (`holdsSeat`, the same count as Seat usage on the License page); `seat=true` lists only seat holders, `seat=false` only accounts that hold none. `sort` (name, email, status, lastActive, joined) with `order` (asc, the default, or desc) orders the list; without `sort` it is newest first. A never-active account comes last in both directions of lastActive.',
   inputSchema: z.object({
     search: z.string().optional(),
-    limit: z.number().int().min(1).max(100).optional(),
+    limit: z.number().int().optional(),
     showGhosts: z.boolean().optional(),
+    seat: z.boolean().optional(),
     sort: z.enum(ADMIN_USERS_SORT_KEYS).optional(),
     order: z.enum(['asc', 'desc']).optional(),
   }).shape,
@@ -79,13 +82,14 @@ export const listUsersToolConfig = {
 };
 
 export function makeListUsersHandler(client: OrbotoClient) {
-  return async ({ search, limit, showGhosts, sort, order }: {
-    search?: string; limit?: number; showGhosts?: boolean; sort?: (typeof ADMIN_USERS_SORT_KEYS)[number]; order?: 'asc' | 'desc';
+  return async ({ search, limit, showGhosts, seat, sort, order }: {
+    search?: string; limit?: number; showGhosts?: boolean; seat?: boolean; sort?: (typeof ADMIN_USERS_SORT_KEYS)[number]; order?: 'asc' | 'desc';
   }): Promise<CallToolResult> => {
     const qs = new URLSearchParams();
     qs.set('limit', String(limit ?? 50));
     if (search) qs.set('search', search);
     if (showGhosts) qs.set('hideGhosts', 'false');
+    if (seat !== undefined) qs.set('holdsSeat', String(seat));
     if (sort) qs.set('sort', sort);
     if (sort && order) qs.set('order', order);
     const page = await client.get<{ items: UserRow[]; nextCursor: string | null }>(
@@ -99,6 +103,7 @@ export function makeListUsersHandler(client: OrbotoClient) {
         if (u.isBot) tags.push('bot');
         if (u.isExternal) tags.push('external');
         if (!u.isActive) tags.push('disabled');
+        if (u.holdsSeat) tags.push('seat');
         if (u.provisionedByPlatform) tags.push('provisioned by the platform');
         if (u.systemAccount) tags.push(`orboto system account: ${u.systemAccount}`);
         if (u.reservedAddress) tags.push('holds an address reserved for orboto system accounts: give it another');
@@ -122,6 +127,7 @@ export function makeListUsersHandler(client: OrbotoClient) {
           purpose: u.purpose ?? null,
           systemAccount: u.systemAccount ?? null,
           reservedAddress: u.reservedAddress ?? false,
+          holdsSeat: u.holdsSeat ?? null,
         })),
       },
     };

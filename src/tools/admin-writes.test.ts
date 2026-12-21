@@ -54,6 +54,25 @@ describe('orboto_list_users', () => {
     expect(text).toContain('[disabled]');
   });
 
+  it('ORB-3283: seat filters by holdsSeat, and each user says whether it holds a seat', async () => {
+    const calls = stub([
+      { json: { items: [{ id: 'u1', email: 'ada@acme', fullName: 'Ada', isActive: true, isExternal: false, isBot: false, createdAt: 'now', holdsSeat: true }], nextCursor: null } },
+      { json: { items: [{ id: 'u2', email: 'p@imported.ghost', fullName: 'Placeholder', isActive: true, isExternal: false, isBot: false, createdAt: 'now', holdsSeat: false }], nextCursor: null } },
+    ]);
+    const holds = await makeListUsersHandler(client)({ seat: true });
+    const free = await makeListUsersHandler(client)({ seat: false });
+    expect(new URL(calls[0].url).searchParams.get('holdsSeat')).toBe('true');
+    expect(new URL(calls[1].url).searchParams.get('holdsSeat')).toBe('false');
+    expect((holds.content[0] as { text: string }).text).toContain('[seat]');
+    expect((free.content[0] as { text: string }).text).not.toContain('seat');
+    expect((holds.structuredContent as { users: Array<{ holdsSeat: boolean | null }> }).users[0].holdsSeat).toBe(true);
+  });
+
+  it('ORB-3283: holdsSeat mirrors AdminUserSchema.holdsSeat of shared-schema', () => {
+    const shared = readFileSync(resolve(process.cwd(), '../../packages/shared-schema/src/identity.ts'), 'utf8');
+    expect(shared).toMatch(/AdminUserSchema = UserSchema\.extend\(\{[\s\S]*?holdsSeat: z\.boolean\(\)\.optional\(\)/);
+  });
+
   it('rewrites a 403 into a "super-admin required" message', async () => {
     stub([{ ok: false, status: 403, json: { error: 'Forbidden' } }]);
     await expect(
