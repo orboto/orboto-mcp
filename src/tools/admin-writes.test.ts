@@ -99,6 +99,24 @@ describe('orboto_list_users', () => {
     const users = (res.structuredContent as { users: Array<{ email: string; systemAccount: string | null }> }).users;
     expect(users.map((u) => u.systemAccount)).toEqual(['wiki_ingest', null]);
   });
+
+  it('tags an account that holds an address reserved for the system accounts (ORB-3095)', async () => {
+    stub([{
+      json: {
+        items: [
+          { id: 'u1', email: 'sync-bot@orboto.local', fullName: 'Sam Person', isActive: true, isExternal: false, isBot: false, createdAt: 'now', reservedAddress: true },
+          { id: 'u2', email: 'sync-bot-1a2b@orboto.local', fullName: 'Sync Bot', isActive: true, isExternal: false, isBot: true, createdAt: 'now', systemAccount: 'git_sync' },
+        ],
+        nextCursor: null,
+      },
+    }]);
+    const res = await makeListUsersHandler(client)({});
+    const text = (res.content[0] as { text: string }).text.split('\n');
+    expect(text[0]).toContain('[holds an address reserved for orboto system accounts: give it another]');
+    expect(text[1]).not.toContain('reserved');
+    const users = (res.structuredContent as { users: Array<{ reservedAddress: boolean }> }).users;
+    expect(users.map((u) => u.reservedAddress)).toEqual([true, false]);
+  });
 });
 
 describe('orboto_get_audit_log', () => {
