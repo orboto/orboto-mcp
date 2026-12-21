@@ -50,9 +50,9 @@ interface SessionRegistration {
   /** ORB-2593 - the scope the earlier process of the same conversation declared and this one carries on. */
   scopeContinued?: unknown;
   /** ORB-2553 - what a start with `previous` did to the session it ran into. */
-  takeover?: { action: 'adopted' | 'ended'; shortId: string; movedMessages: number; movedLeases: string[]; releasedTickets: string[] };
+  takeover?: { action: 'adopted' | 'ended'; shortId: string; movedMessages: number; movedLeases: string[]; releasedTickets: string[]; movedDismissals?: number };
   /** ORB-2639 - every overlapping session the start took over. */
-  takeovers?: Array<{ action: 'adopted' | 'ended'; shortId: string; movedMessages: number; movedLeases: string[]; releasedTickets: string[] }>;
+  takeovers?: Array<{ action: 'adopted' | 'ended'; shortId: string; movedMessages: number; movedLeases: string[]; releasedTickets: string[]; movedDismissals?: number }>;
   /** ORB-2684 - the projects the checkout maps to and what the inbox holds after the beat. */
   checkoutProjectKeys?: string[];
   inbox?: { view: string; projectKeys: string[]; hint: string | null };
@@ -308,8 +308,9 @@ export function overlappingTarget(alsoOverlapping: string): string {
 
 /** ORB-2553 - what the start did to the session it ran into. */
 export function takeoverLine(t: NonNullable<SessionRegistration['takeover']>): string {
-  if (t.action === 'ended') return `Ended the previous session ${t.shortId} in this repository${t.releasedTickets.length ? `; its leases on ${t.releasedTickets.join(', ')} are released` : ''}.`;
-  return `Adopted session ${t.shortId}: ${t.movedMessages} unread message(s)${t.movedLeases.length ? ` and the leases on ${t.movedLeases.join(', ')}` : ''} moved here, it is ended.`;
+  const dismissals = t.movedDismissals ? `${t.movedDismissals} ticket-ready dismissal(s)` : '';
+  if (t.action === 'ended') return `Ended the previous session ${t.shortId} in this repository${t.releasedTickets.length ? `; its leases on ${t.releasedTickets.join(', ')} are released` : ''}${dismissals ? `; its ${dismissals} moved here` : ''}.`;
+  return `Adopted session ${t.shortId}: ${t.movedMessages} unread message(s)${dismissals ? `, ${dismissals}` : ''}${t.movedLeases.length ? ` and the leases on ${t.movedLeases.join(', ')}` : ''} moved here, it is ended.`;
 }
 
 export function identityLine(registration: Pick<SessionRegistration, 'reconnects' | 'lastReconnectAt'>): string {

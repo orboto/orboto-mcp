@@ -80,6 +80,13 @@ describe('ORB-2553 - the refusal on the MCP side', () => {
     expect(takeoverLine({ action: 'ended', shortId: 'abcd0123', movedMessages: 0, movedLeases: [], releasedTickets: ['ORB-9'] })).toBe('Ended the previous session abcd0123 in this repository; its leases on ORB-9 are released.');
   });
 
+  it('ORB-3602 - the line names the ticket-ready dismissals an adopt or a same-scope end moved', () => {
+    expect(takeoverLine({ action: 'adopted', shortId: '0123abcd', movedMessages: 2, movedLeases: ['ORB-7'], releasedTickets: [], movedDismissals: 3 }))
+      .toBe('Adopted session 0123abcd: 2 unread message(s), 3 ticket-ready dismissal(s) and the leases on ORB-7 moved here, it is ended.');
+    expect(takeoverLine({ action: 'ended', shortId: 'abcd0123', movedMessages: 0, movedLeases: [], releasedTickets: [], movedDismissals: 1 }))
+      .toBe('Ended the previous session abcd0123 in this repository; its 1 ticket-ready dismissal(s) moved here.');
+  });
+
   it('ORB-2639 - a start that took over several overlapping sessions names each', async () => {
     const seen: Seen = [];
     const one = { action: 'ended', sessionId: '0123abcd-0000-4000-8000-000000000000', shortId: '0123abcd', movedMessages: 0, movedLeases: [], releasedTickets: [] };
