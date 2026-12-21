@@ -6,7 +6,8 @@
  */
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { OrbotoClient } from '../orboto-client.js';
+import { OrbotoApiError, type OrbotoClient } from '../orboto-client.js';
+import { wipRefusal } from './claim.js';
 import { mcpInstanceToken } from './shared.js';
 import { validateNextWorkEnvelope, validateRulesReceipt } from '../required-rules.js';
 import {
@@ -94,18 +95,25 @@ export function makeWorkNextHandler(client: OrbotoClient) {
     extra?: { sessionId?: string },
   ): Promise<CallToolResult> => {
     const token = mcpInstanceToken(args.agentSessionToken, extra);
-    const res = await client.post<NextWorkResponse>('/work-sessions/next', {
-      projectKey: args.projectKey,
-      ...(args.peek ? { peek: true } : {}),
-      ...(args.agentTag ? { agentTag: args.agentTag } : {}),
-      ...(args.role ? { role: args.role } : {}),
-      ...(args.leaseSeconds ? { leaseSeconds: args.leaseSeconds } : {}),
-      ...(args.startTimer !== undefined ? { startTimer: args.startTimer } : {}),
-      ...(args.resourceClaims && args.resourceClaims.length > 0 ? { resourceClaims: args.resourceClaims } : {}),
-      ...(args.onConflict ? { onConflict: args.onConflict } : {}),
-      agentSessionToken: token,
-      ...(lastKnownRulesHash ? { knownRulesHash: lastKnownRulesHash } : {}),
-    });
+    let res: NextWorkResponse;
+    try {
+      res = await client.post<NextWorkResponse>('/work-sessions/next', {
+        projectKey: args.projectKey,
+        ...(args.peek ? { peek: true } : {}),
+        ...(args.agentTag ? { agentTag: args.agentTag } : {}),
+        ...(args.role ? { role: args.role } : {}),
+        ...(args.leaseSeconds ? { leaseSeconds: args.leaseSeconds } : {}),
+        ...(args.startTimer !== undefined ? { startTimer: args.startTimer } : {}),
+        ...(args.resourceClaims && args.resourceClaims.length > 0 ? { resourceClaims: args.resourceClaims } : {}),
+        ...(args.onConflict ? { onConflict: args.onConflict } : {}),
+        agentSessionToken: token,
+        ...(lastKnownRulesHash ? { knownRulesHash: lastKnownRulesHash } : {}),
+      });
+    } catch (error) {
+      const refusal = error instanceof OrbotoApiError && error.status === 409 ? wipRefusal(error.body) : undefined;
+      if (refusal === undefined) throw error;
+      return { isError: true, content: [{ type: 'text', text: `Nothing reserved: ${refusal} Do not poll; pull again once a ticket of the project left In Progress.` }] };
+    }
 
     validateNextWorkEnvelope(res, args.peek);
     if (!res.reserved) {

@@ -2,6 +2,7 @@
  * ORB-885 - unit tests for `orboto_update_project`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { OrbotoApiError, OrbotoClient } from '../orboto-client.js';
 import {
   makeUpdateProjectHandler,
@@ -65,6 +66,23 @@ describe('orboto_update_project', () => {
     const cleared = await handler({ projectKey: 'ACME', patch: { duplicateBlockThreshold: null } });
     expect(calls[3]).toMatchObject({ body: { duplicateBlockThreshold: null } });
     expect(cleared.structuredContent).toMatchObject({ duplicateBlockThreshold: null });
+  });
+
+  it('ORB-3454 sets and clears the WIP limit and the auto-return days and refuses values outside their bounds', async () => {
+    const calls = stub([{ json: PROJ }, { json: { ...PROJ, wipLimit: 15, wipAutoReturnDays: 3 } }]);
+    const res = await makeUpdateProjectHandler(client)({ projectKey: 'ACME', patch: { wipLimit: 15, wipAutoReturnDays: 3 } });
+    expect(calls[1]).toMatchObject({ method: 'PATCH', body: { wipLimit: 15, wipAutoReturnDays: 3 } });
+    expect(res.structuredContent).toMatchObject({ wipLimit: 15, wipAutoReturnDays: 3 });
+    const patch = updateProjectToolConfig.inputSchema.patch;
+    expect(patch.safeParse({ wipLimit: null, wipAutoReturnDays: null }).success).toBe(true);
+    for (const bad of [{ wipLimit: 0 }, { wipLimit: 1001 }, { wipLimit: 1.5 }, { wipAutoReturnDays: 0 }, { wipAutoReturnDays: 366 }]) expect([bad, patch.safeParse(bad).success]).toEqual([bad, false]);
+  });
+
+  it('ORB-3454 keeps the bounds of the WIP fields and the customer id check in the handler while the wire carries none of them', () => {
+    const patch = updateProjectToolConfig.inputSchema.patch;
+    expect([patch.safeParse({ customerId: 'not-a-uuid' }).success, patch.safeParse({ customerId: '11111111-2222-3333-4444-555555555555' }).success, patch.safeParse({ customerId: null }).success]).toEqual([false, true, true]);
+    const wire = JSON.stringify(z.toJSONSchema(patch, { target: 'draft-7', io: 'input' }));
+    expect([wire.includes('"maximum":1000'), wire.includes('"maximum":365'), wire.includes('"pattern":"^[0-9a-f]{8}')]).toEqual([false, false, false]);
   });
 
   it('PATCHes only the supplied fields', async () => {

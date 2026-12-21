@@ -21,7 +21,7 @@ export const SEMANTIC_DEGRADED_LINE = 'semantic search unavailable, showing full
 export const DOC_ID_PARAM = 'UUID or key.';
 export const CURSOR_PARAM = 'nextCursor.';
 export const MILESTONE_REF_PARAM = 'Key ("ORB-M3"), name or UUID.';
-export const SPACE_REF_PARAM = 'Space key (e.g. ORB-S1), name or UUID.';
+export const SPACE_REF_PARAM = 'Space key (ORB-S1), name or UUID.';
 export const SPACE_UUID_PARAM = 'Space UUID.';
 export const PARENT_DOC_PARAM = 'Nest under this doc.';
 export const EMOJI_PARAM = 'Single emoji.';
@@ -162,6 +162,8 @@ export interface ProjectRow {
   language?: string | null;
   noLaneReason?: string | null;
   browserAllowedHosts?: string[];
+  wipLimit?: number | null;
+  wipAutoReturnDays?: number | null;
   raciEnabled?: boolean;
   customerId?: string | null;
   internal?: boolean;

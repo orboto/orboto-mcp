@@ -67,7 +67,7 @@ describe('spec readiness tool contracts', () => {
     ['errors.tickets.already_assigned', true],
     ['errors.tickets.spec_not_ready', false],
     ['errors.work_sessions.lease_held', false],
-  ])('only tolerates an already-assigned conflict: %s', async (errorKey, tolerated) => {
+  ])('only the assign tool tolerates an already-assigned conflict (the claim route never answers one, ORB-3454): %s', async (errorKey, tolerated) => {
     for (const kind of ['claim', 'assign']) {
       const client = new OrbotoClient({ baseUrl: 'https://orboto.example.test', apiKey: 'test' });
       const get = vi.spyOn(client, 'get');
@@ -77,7 +77,7 @@ describe('spec readiness tool contracts', () => {
       const error = new OrbotoApiError(409, JSON.stringify({ errorKey }), 'test');
       vi.spyOn(client, 'post').mockRejectedValue(error);
       const result = kind === 'claim' ? makeClaimHandler(client)({ ticketKey: 'ORB-2098', noTimer: true }) : makeAssignHandler(client)({ ticketKey: 'ORB-2098', assigneeEmail: 'me@spec.test' });
-      if (tolerated) expect(await result).not.toHaveProperty('isError', true);
+      if (tolerated && kind === 'assign') expect(await result).not.toHaveProperty('isError', true);
       else if (kind === 'claim' && errorKey === 'errors.tickets.spec_not_ready') expect(await result).toHaveProperty('isError', true);
       else await expect(result).rejects.toBe(error);
     }

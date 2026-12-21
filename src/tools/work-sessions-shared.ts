@@ -81,7 +81,7 @@ export const WORK_SESSION_ID_PARAM = 'From orboto_work_session_start.';
 export const WORK_ROLES = ['implementation', 'review', 'preflight', 'integration', 'spec'] as const;
 export const workLeaseSecondsParam = z.number().int().min(60).max(86_400).optional()
   .describe('Seconds; default 900.');
-export const workStartTimerParam = z.boolean().optional().describe('Default: true for implementation.');
+export const workStartTimerParam = z.boolean().optional().describe('Default true for implementation.');
 export const workAgentSessionTokenParam = z.string().optional().describe('Default this connection\'s.');
 export const workOverrideParam = z.boolean().optional().describe('Bypass the spec gate; reason required. Never epics.');
 export const workTakeoverParam = z.boolean().optional().describe('Displace the lease holder (their session ends, time booked).');

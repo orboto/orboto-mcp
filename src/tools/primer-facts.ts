@@ -33,7 +33,7 @@ const PrimerFactCategoryEnum = z.enum(PRIMER_FACT_CATEGORIES);
 const PrimerFactSourceEnum = z.enum(PRIMER_FACT_SOURCES);
 
 const EvidenceParam = z.string().min(1).max(600).optional().describe(
-  'Required for an agent: file:line, command output or doc key.',
+  'Agents must cite: file:line, command output or doc key.',
 );
 
 interface PrimerFactRow {

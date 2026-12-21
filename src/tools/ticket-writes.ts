@@ -107,7 +107,7 @@ export const createTicketToolConfig = {
     allowLanguageMismatch: z.boolean().optional().describe('Override the language block.'),
     allowDuplicate: z.boolean().optional().describe('Override the duplicate block.'),
     duplicateJustification: z.string().optional(),
-    dryRun: z.boolean().optional().describe('Pre-flight only: return the verdicts, create nothing.'),
+    dryRun: z.boolean().optional().describe('Pre-flight: return the verdicts, create nothing.'),
     estimate: z.string().optional().describe('2h, 1h30m, 1.5d'), buildsFrom: z.string().optional(),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
@@ -816,7 +816,7 @@ export const setMilestoneToolConfig = {
     'Move a ticket to another milestone, or off every milestone with null. Resolves the milestone by key (e.g. "ORB-M3"), name, OR UUID within the ticket\'s project (including closed/archived). If two milestones share a name, pass the key or UUID - an ambiguous name is rejected, not silently guessed.',
   inputSchema: z.object({
     ticketKey: z.string().min(3),
-    milestone: z.string().nullable().optional().describe('Key ("ORB-M3"), name or UUID (key if ambiguous); null removes it.'),
+    milestone: z.string().nullable().optional().describe('Key ("ORB-M3"), name or UUID (key if ambiguous); null clears.'),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 };

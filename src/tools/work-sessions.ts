@@ -65,7 +65,7 @@ function describe(s: WorkSessionRow): string {
   return `  - ${key} [${s.role}] ${who} - lease until ${s.leaseUntil}${s.commitSha ? ` (commit ${s.commitSha.slice(0, 8)})` : ''}`;
 }
 
-const AS_IN_SESSION_START = 'As in orboto_work_session_start.';
+const AS_IN_SESSION_START = 'As orboto_work_session_start.';
 
 export const workStartToolConfig = {
   title: 'Start work with its context',
@@ -81,7 +81,7 @@ export const workStartToolConfig = {
     startTimer: workStartTimerParam,
     agentSessionToken: workAgentSessionTokenParam,
     resourceClaims: z.array(z.object(ResourceClaimShape)).max(50).optional()
-      .describe('Resource claims with the lease, as in orboto_work_session_start.'),
+      .describe('Resource claims with the lease, as orboto_work_session_start.'),
     onConflict: z.enum(['reject', 'queue']).optional()
       .describe('Applies to `resourceClaims`; default `reject`.'),
   }).shape,
@@ -399,7 +399,7 @@ export const workSessionFinishToolConfig = {
     sessionId: z.guid().describe(WORK_SESSION_ID_PARAM),
     outcome: z.enum(['finished', 'cancelled']).optional()
       .describe('Default `finished`; `cancelled` = abandoned, time still booked.'),
-    commitSha: z.string().optional().describe('The commit this session produced, when it produced one.'),
+    commitSha: z.string().optional().describe('The commit this session produced, if any.'),
     verification: workVerificationParam.describe('As in orboto_work_finish.'),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
@@ -470,7 +470,7 @@ export const workFinishToolConfig = {
     verification: workVerificationParam,
     targetCategory: z.enum(['todo', 'in_progress', 'in_review', 'done', 'wont_fix']).optional()
       .describe('Default `done`; `in_review` for human review.'),
-    note: z.string().optional().describe('Completion note on the ticket; generated when omitted.'),
+    note: z.string().optional().describe('Completion note on the ticket; else generated.'),
     noTime: z.string().optional().describe('Reason for no booked time.'),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },

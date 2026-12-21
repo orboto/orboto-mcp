@@ -15,7 +15,7 @@ beforeEach(() => { vi.restoreAllMocks(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
 function stub(responses: Array<{
-  ok?: boolean; status?: number; json?: unknown;
+  ok?: boolean; status?: number; json?: unknown; text?: string;
 }>) {
   const calls: Array<{ url: string; method: string; body?: unknown }> = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
@@ -31,7 +31,7 @@ function stub(responses: Array<{
       status: r.status ?? 200,
       statusText: 'OK',
       json: async () => ('json' in r ? r.json : {}),
-      text: async () => '',
+      text: async () => r.text ?? '',
     } as unknown as Response;
   });
   return calls;
@@ -48,81 +48,65 @@ const TICKET_TODO = {
   estimatedTimeMinutes: 0, dueDate: null, isPrivate: false, assignees: [],
 };
 
+const IN_PROGRESS = { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' };
+const CLAIM_URL = 'https://orboto.example.com/projects/p1/tickets/t1/claim';
+const WIP_REFUSAL = { error: 'ACME is at its WIP limit', errorKey: 'errors.projects.wip_limit_reached', errorParams: { count: 15, limit: 15 } };
+
 describe('orboto_claim', () => {
-  it('happy path: assigns self + moves to in_progress + starts timer (no active timer)', async () => {
+  it('happy path: one claim call assigns self and moves to in_progress, then the timer starts (no active timer)', async () => {
     const calls = stub([
       { json: ME },                                                            // /users/me
       { json: PROJ },                                                          // resolveTicketByKey: by-key project
       { json: TICKET_TODO },                                                   // resolveTicketByKey: ticket
-      { json: {} },                                                            // POST assignees/me
-      { json: { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' } }, // PATCH status
+      { json: IN_PROGRESS },                                                   // POST claim
       { json: null },                                                          // GET /time/timer (no active)
       { json: { id: 'tm1', ticketId: 't1', startedAt: '2026-05-14T16:00:00Z' } }, // POST timer/start
     ]);
     const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1' });
-    expect(calls[3]).toMatchObject({
-      method: 'POST',
-      url: 'https://orboto.example.com/projects/p1/tickets/t1/assignees/me1',
-    });
-    expect(calls[4]).toMatchObject({
-      method: 'PATCH',
-      url: 'https://orboto.example.com/projects/p1/tickets/t1',
-      body: { status: 'IN_PROGRESS' },
-    });
-    expect(calls[6]).toMatchObject({
-      method: 'POST',
-      url: 'https://orboto.example.com/time/timer/start',
-      body: { ticketId: 't1', lease: true },
-    });
-    expect(res.structuredContent).toMatchObject({
-      ticketKey: 'ACME-1',
-      timerStarted: true,
-      timerWarning: null,
-      noop: false,
-    });
+    expect(calls[3]).toMatchObject({ method: 'POST', url: CLAIM_URL, body: {} });
+    expect(calls.some((c) => c.method === 'PATCH' || c.method === 'DELETE' || c.url.includes('/assignees/'))).toBe(false);
+    expect(calls[5]).toMatchObject({ method: 'POST', url: 'https://orboto.example.com/time/timer/start', body: { ticketId: 't1', lease: true } });
+    expect(res.structuredContent).toMatchObject({ ticketKey: 'ACME-1', statusCategory: 'in_progress', timerStarted: true, timerWarning: null, noop: false });
   });
 
-  it('idempotent re-claim rechecks assignment readiness without changing status', async () => {
+  it('idempotent re-claim goes through the claim route again and keeps the running timer', async () => {
+    const mine = { ...IN_PROGRESS, assignees: [{ userId: 'me1', email: 'agent-e@orboto.io', fullName: 'Agent E' }] };
     const calls = stub([
       { json: ME },
       { json: PROJ },
-      { json: {
-        ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress',
-        assignees: [{ id: 'me1', email: 'agent-e@orboto.io', fullName: 'Agent E' }],
-      } },
-      { json: {} },
+      { json: mine },
+      { json: mine },
       { json: { ticketId: 't1' } }, // GET /time/timer - already on same ticket
     ]);
     const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1' });
     expect(calls).toHaveLength(5);
-    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+    expect(calls[3]).toMatchObject({ method: 'POST', url: CLAIM_URL });
     expect(calls.some((c) => c.url.includes('/timer/start'))).toBe(false);
-    expect(res.structuredContent).toMatchObject({
-      ticketKey: 'ACME-1',
-      noop: true,
-    });
+    expect(res.structuredContent).toMatchObject({ ticketKey: 'ACME-1', noop: true });
   });
 
-  it('sole=true verifies self assignment before removing other assignees', async () => {
+  it('sole, force, override and reason go to the claim route, which removes the others in its transaction', async () => {
     const calls = stub([
       { json: ME },
       { json: PROJ },
-      { json: { ...TICKET_TODO, assignees: [
-        { id: 'other1', email: 'a@x', fullName: 'A' },
-        { id: 'other2', email: 'b@x', fullName: 'B' },
-      ] } },
-      { ok: true, status: 204 },                                               // DELETE other1
-      { ok: true, status: 204 },                                               // DELETE other2
-      { json: {} },                                                            // POST assignees/me
-      { json: { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' } },
-      { json: null },                                                          // GET timer
-      { json: {} },                                                            // POST timer/start
+      { json: { ...TICKET_TODO, status: 'DONE', statusName: 'Done', statusCategory: 'done', assignees: [{ userId: 'other1', email: 'a@x', fullName: 'A' }] } },
+      { json: IN_PROGRESS },
     ]);
-    await makeClaimHandler(client)({ ticketKey: 'ACME-1', sole: true });
-    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2);
-    expect(calls[3].url).toContain('/assignees/me1');
-    expect(calls[4].url).toContain('/assignees/other1');
-    expect(calls[5].url).toContain('/assignees/other2');
+    await makeClaimHandler(client)({ ticketKey: 'ACME-1', sole: true, force: true, override: true, reason: 'agreed', noTimer: true });
+    expect(calls.map((c) => [c.method, c.url, c.body]).slice(3)).toEqual([['POST', CLAIM_URL, { sole: true, force: true, override: true, reason: 'agreed' }]]);
+  });
+
+  it('ORB-3454 - a WIP limit refusal changes nothing: no rollback call, no timer', async () => {
+    const calls = stub([
+      { json: ME },
+      { json: PROJ },
+      { json: { ...TICKET_TODO, assignees: [{ userId: 'other1', email: 'a@x', fullName: 'A' }] } },
+      { ok: false, status: 409, text: JSON.stringify(WIP_REFUSAL) },
+    ]);
+    const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1', sole: true });
+    expect(res.isError).toBe(true);
+    expect((res.content[0] as { text: string }).text).toBe('Not claimed [ACME-1]: ACME is at its WIP limit Nothing changed.');
+    expect(calls.map((c) => `${c.method} ${c.url.replace('https://orboto.example.com', '')}`).slice(3)).toEqual(['POST /projects/p1/tickets/t1/claim']);
   });
 
   it('refuses to claim a done ticket without force=true', async () => {
@@ -136,48 +120,29 @@ describe('orboto_claim', () => {
     ).rejects.toThrow(/Refusing to claim/);
   });
 
-  it('force=true claims a done ticket and re-opens to in_progress', async () => {
-    const calls = stub([
-      { json: ME },
-      { json: PROJ },
-      { json: { ...TICKET_TODO, status: 'DONE', statusName: 'Done', statusCategory: 'done' } },
-      { json: {} },                                                            // POST assignees/me
-      { json: { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' } },
-      { json: null },
-      { json: {} },
-    ]);
-    await makeClaimHandler(client)({ ticketKey: 'ACME-1', force: true });
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ status: 'IN_PROGRESS' });
-  });
-
   it('noTimer=true skips the timer interaction', async () => {
     const calls = stub([
       { json: ME },
       { json: PROJ },
       { json: TICKET_TODO },
-      { json: {} },
-      { json: { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' } },
+      { json: IN_PROGRESS },
     ]);
     const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1', noTimer: true });
     expect(calls.some((c) => c.url.includes('/timer'))).toBe(false);
     expect(res.structuredContent).toMatchObject({ timerStarted: false });
   });
 
-  it('timer 409 → assign/status succeed, timerWarning surfaces', async () => {
+  it('timer 409 → the claim stands, timerWarning surfaces', async () => {
     stub([
       { json: ME },
       { json: PROJ },
       { json: TICKET_TODO },
-      { json: {} },
-      { json: { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' } },
+      { json: IN_PROGRESS },
       { json: null },                                                          // GET /time/timer - empty
       { ok: false, status: 409, json: { error: 'timer already running' } },    // POST /timer/start fails
     ]);
     const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1' });
-    expect(res.structuredContent).toMatchObject({
-      ticketKey: 'ACME-1',
-      timerStarted: false,
-    });
+    expect(res.structuredContent).toMatchObject({ ticketKey: 'ACME-1', timerStarted: false });
     expect((res.structuredContent as { timerWarning: string }).timerWarning).toMatch(/timer is already running/i);
   });
 });
@@ -188,33 +153,46 @@ describe('orboto_claim - ORB-3102 lease', () => {
       { json: ME },
       { json: PROJ },
       { json: TICKET_TODO },
-      { json: {} },
-      { json: { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' } },
+      { json: IN_PROGRESS },
       { json: { id: 'tm0', ticketId: 't9', startedAt: '2026-05-14T15:00:00Z', leaseId: 'l9' } },
       { json: { id: 'tm1', ticketId: 't1', startedAt: '2026-05-14T16:00:00Z', leaseId: 'l1' } },
     ]);
     const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1' });
     expect(calls.some((c) => c.url.includes('/time/timer/stop'))).toBe(false);
-    expect(calls[6]).toMatchObject({ method: 'POST', url: 'https://orboto.example.com/time/timer/start', body: { ticketId: 't1', lease: true } });
+    expect(calls[5]).toMatchObject({ method: 'POST', url: 'https://orboto.example.com/time/timer/start', body: { ticketId: 't1', lease: true } });
     expect(res.structuredContent).toMatchObject({ timerStarted: true, timerWarning: null });
   });
 });
 
 describe('orboto_claim - ORB-3102 person timer on another ticket', () => {
-  it('stops the person\'s explicit timer without a note, because the stop route takes none', async () => {
+  it('asks the server to replace the person\'s explicit timer in the start itself, never with a stop request of its own (ORB-3454)', async () => {
     const calls = stub([
       { json: ME },
       { json: PROJ },
       { json: TICKET_TODO },
-      { json: {} },
-      { json: { ...TICKET_TODO, status: 'IN_PROGRESS', statusName: 'In Progress', statusCategory: 'in_progress' } },
+      { json: IN_PROGRESS },
       { json: { id: 'tm0', ticketId: 't9', ticketTitle: 'Other', startedAt: '2026-05-14T15:00:00Z' } },
-      { json: { durationMinutes: 5, stopped: true } },
-      { json: { id: 'tm1', ticketId: 't1', startedAt: '2026-05-14T16:00:00Z', leaseId: 'l1' } },
+      { json: { id: 'tm1', ticketId: 't1', startedAt: '2026-05-14T16:00:00Z' } },
     ]);
-    await makeClaimHandler(client)({ ticketKey: 'ACME-1' });
-    expect(calls[6]).toMatchObject({ method: 'POST', url: 'https://orboto.example.com/time/timer/stop' });
-    expect(calls[6].body).toEqual({});
+    const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1' });
+    expect(calls.some((c) => c.url.includes('/time/timer/stop'))).toBe(false);
+    expect(calls[5]).toMatchObject({ method: 'POST', url: 'https://orboto.example.com/time/timer/start', body: { ticketId: 't1', lease: true, claim: true, replace: true } });
+    expect(res.structuredContent).toMatchObject({ timerStarted: true, timerWarning: null });
+  });
+
+  it('a start refused because the claim was lost sends no stop, so the other timer keeps running (ORB-3454)', async () => {
+    const calls = stub([
+      { json: ME },
+      { json: PROJ },
+      { json: TICKET_TODO },
+      { json: IN_PROGRESS },
+      { json: { id: 'tm0', ticketId: 't9', ticketTitle: 'Other', startedAt: '2026-05-14T15:00:00Z' } },
+      { ok: false, status: 409, text: JSON.stringify({ error: 'errors.time.claim_not_held', message: 'not held' }) },
+    ]);
+    const res = await makeClaimHandler(client)({ ticketKey: 'ACME-1' });
+    expect(calls.some((c) => c.url.includes('/time/timer/stop'))).toBe(false);
+    expect(res.structuredContent).toMatchObject({ timerStarted: false });
+    expect(String((res.structuredContent as { timerWarning?: string }).timerWarning)).toContain('claim was taken');
   });
 });
 

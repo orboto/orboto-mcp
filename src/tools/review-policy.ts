@@ -67,7 +67,7 @@ export const reviewPolicyCheckToolConfig = {
     ticketKey: z.string().min(3),
     fingerprint: z.string().min(8).optional().describe('From orboto_review_fingerprint; finds a valid approval for this exact diff.'),
     paths: z.array(z.string()).max(500).optional().describe('Changed paths; refines path-scoped rule matches.'),
-    linesChanged: z.number().int().nonnegative().optional().describe('linesAdded + linesRemoved; refines size-scoped rule matches.'),
+    linesChanged: z.number().int().nonnegative().optional().describe('linesAdded + linesRemoved; refines size-scoped matches.'),
   }).shape,
   annotations: { readOnlyHint: true, idempotentHint: true },
 };

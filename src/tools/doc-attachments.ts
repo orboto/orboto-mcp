@@ -69,7 +69,7 @@ export const uploadDocAttachmentToolConfig = {
     docId: z.string().min(1).describe(DOC_ID_PARAM),
     filename: z.string().min(1),
     contentBase64: z.string().min(1),
-    altText: z.string().optional().describe('Image alt text; default filename.'),
+    altText: z.string().optional().describe('Alt text; default filename.'),
     embed: z.boolean().optional().describe('Append the Markdown line to the doc body.'),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
@@ -79,13 +79,13 @@ export const uploadDocAttachmentToolConfig = {
 export const uploadDocAttachmentLocalToolConfig = {
   ...uploadDocAttachmentToolConfig,
   description:
-    `Upload a doc attachment: \`filePath\` (read locally, up to 50 MB) or \`contentBase64\` (25 KB). ${UPLOAD_DOC_TAIL} Without file access, orboto_upload_link mints a browser link for the person.`,
+    `Upload a doc attachment: \`filePath\` (a local file, up to 50 MB) or \`contentBase64\` (25 KB). ${UPLOAD_DOC_TAIL} Without file access, orboto_upload_link mints a browser link for the person.`,
   inputSchema: z.object({
     docId: z.string().min(1).describe(DOC_ID_PARAM),
     filePath: z.string().min(1).optional(),
     filename: z.string().min(1).optional(),
     contentBase64: z.string().min(1).optional(),
-    altText: z.string().optional().describe('Image alt text; default filename.'),
+    altText: z.string().optional().describe('Alt text; default filename.'),
     embed: z.boolean().optional().describe('Append the Markdown line to the doc body.'),
   }).shape,
 };

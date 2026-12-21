@@ -375,6 +375,22 @@ afterEach(() => { vi.restoreAllMocks(); });
  * `limit` carries no bound on the wire (`GET /admin/users` refuses a value
  * outside 1 to 100 with 400): full = 169,352 over HTTP and 169,392 on the
  * stdio build, 8 chars free; curated unchanged.
+ * ORB-3454 added `wipLimit` and `wipAutoReturnDays` to the patch of
+ * `orboto_update_project` with their null rule on the wire, and kept the
+ * wire texts of `override`, `sole`, `force` and `agentSessionToken` of
+ * `orboto_claim` and the null rule of `language` (pinned below): paid for by
+ * tightening repeated parameter texts (bulk OQL, space refs, lease seconds,
+ * review verdict, checklist index, cursor, alt text, doc and milestone
+ * texts) and the browser host text of `orboto_update_project`; the token
+ * ownership of `orboto_claim` ("Own session only", pinned exactly), the
+ * lease renewal and bot spec tag of the work-session texts and the key
+ * change rule ("required with confirmProjectKey") stay whole, paid for by
+ * the attachment, pre-flight, evidence, doc edit, smart link and finish
+ * texts. Rebased onto ORB-3556 and ORB-3283, whose own tightening of the
+ * same texts left the WIP fields unpaid: the WIP bounds and the customer id
+ * pattern of `orboto_update_project` are checked in the handler (refinements
+ * the wire does not carry; the API bounds them too), full = 169,325 over HTTP
+ * and 169,365 on the stdio build, 35 chars free; curated = 33,481.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */
@@ -471,6 +487,21 @@ describe('ORB-1521 - eager-load manifest size', () => {
     expect(design).toBeDefined();
     expect(JSON.stringify(design).length).toBeLessThanOrEqual(DESIGN_TOOL_MAX_CHARS);
     expect(curated.tools.some((t) => t.name === 'orboto_design')).toBe(false);
+  });
+
+  it('ORB-3454 - the claim and project settings parameters keep their meaning on the wire', async () => {
+    const full = await measuredManifest('full');
+    const props = (name: string, ...path: string[]) => {
+      let schema = (full.tools.find((t) => t.name === name) as unknown as { inputSchema: { properties: Record<string, { description?: string; properties?: Record<string, unknown> }> } }).inputSchema;
+      for (const key of path) schema = schema.properties[key] as never;
+      return Object.fromEntries(Object.entries(schema.properties).map(([key, value]) => [key, value.description ?? '']));
+    };
+    const claim = props('orboto_claim');
+    expect([claim.override, claim.sole, claim.force, claim.agentSessionToken]).toEqual([
+      expect.stringMatching(/reason/), expect.stringMatching(/^Unassign others/), expect.stringMatching(/^Reopen done/), "Own session only; default this connection's.",
+    ]);
+    const patch = props('orboto_update_project', 'patch');
+    expect([patch.language, patch.wipLimit, patch.wipAutoReturnDays]).toEqual([expect.stringMatching(/^Null inherits/), expect.stringMatching(/null off/), expect.stringMatching(/null off/)]);
   });
 });
 

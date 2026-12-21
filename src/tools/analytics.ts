@@ -21,7 +21,7 @@ export const analyticsToolConfig = {
   inputSchema: z.object({
     projectKey: z.string().min(1),
     report: z.enum(REPORTS),
-    milestone: z.string().optional().describe('Milestone name (burndown / earned-value / forecast / collaboration).'),
+    milestone: z.string().optional().describe('Milestone name (burndown, earned-value, forecast, collaboration).'),
     mode: z.enum(['hours', 'money']).optional().describe('earned-value unit (default hours). Money needs budget:view.'),
   }).shape,
   annotations: { readOnlyHint: true, idempotentHint: true },

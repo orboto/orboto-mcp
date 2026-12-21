@@ -200,8 +200,8 @@ export const editDocToolConfig = {
       oldString: z.string().min(1).describe('Exact substring; unique in the doc unless replaceAll.'),
       newString: z.string().describe('May be empty to delete.'),
       replaceAll: z.boolean().optional(),
-    })).min(1).max(100).describe('Applied sequentially; edit N sees the result of edits 0..N-1.'),
-    baseRevisionId: z.guid().optional().describe('Revision id you last saw (optimistic lock).'),
+    })).min(1).max(100).describe('Applied in order; edit N sees edits 0..N-1 applied.'),
+    baseRevisionId: z.guid().optional().describe('Revision you last saw (optimistic lock).'),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 };
@@ -237,7 +237,7 @@ export const editDocSectionToolConfig = {
       op: z.enum(['replace', 'append', 'insertAfter']).describe('replace / append to the body / insert below the heading.'),
       content: z.string().describe('Markdown.'),
     })).min(1).max(100).describe('Applied sequentially after any string edits.'),
-    baseRevisionId: z.guid().optional().describe('Revision id you last saw (optimistic lock).'),
+    baseRevisionId: z.guid().optional().describe('Revision you last saw (optimistic lock).'),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 };

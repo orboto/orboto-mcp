@@ -400,7 +400,7 @@ export const createDocToolConfig = {
   inputSchema: z.object({
     spaceId: z.string().min(1).describe(SPACE_REF_PARAM),
     title: z.string().min(1).max(255),
-    content: z.string().optional().describe('Markdown (GFM); omitted: a blank page. Pills: `:badge[LABEL]{tone=success}`.'),
+    content: z.string().optional().describe('Markdown (GFM); omitted: blank page. Pills: `:badge[LABEL]{tone=success}`.'),
     parentDocId: z.guid().nullable().optional().describe(PARENT_DOC_PARAM),
     visibility: z.enum(['public', 'workspace', 'members', 'specific']).optional().describe('Defaults to "workspace".'),
     icon: z.string().nullish().describe(EMOJI_PARAM),

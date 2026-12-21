@@ -34,7 +34,7 @@ export const updateProjectToolConfig = {
         .describe('New key; alone in the patch, dry run without confirmProjectKey.'),
       status: z.enum(['draft', 'active', 'archived', 'closed']).optional(),
       branchTemplate: z.string().max(100).nullable().optional(),
-      customerId: z.string().regex(UUID_RE).nullable().optional()
+      customerId: z.string().refine((v) => UUID_RE.test(v)).nullable().optional()
         .describe('Null detaches.'),
       language: z.enum(LOCALE_CODES).nullable().optional()
         .describe('Null inherits.'),
@@ -44,6 +44,8 @@ export const updateProjectToolConfig = {
       failingTestPattern: z.string().nullable().optional(),
       duplicateBlockThreshold: z.number().nullable().optional(),
       testManagementEnabled: z.boolean().optional(),
+      wipLimit: z.number().int().refine((n) => n >= 1 && n <= 1000).nullable().optional().describe('WIP cap; null off.'),
+      wipAutoReturnDays: z.number().int().refine((n) => n >= 1 && n <= 365).nullable().optional().describe('Idle days to To Do; null off.'),
     }).refine((p) => Object.keys(p).length > 0, { message: 'patch must include at least one field' }),
   }).shape,
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
@@ -78,6 +80,8 @@ export function makeUpdateProjectHandler(client: OrbotoClient) {
       failingTestPattern?: string | null;
       duplicateBlockThreshold?: number | null;
       testManagementEnabled?: boolean;
+      wipLimit?: number | null;
+      wipAutoReturnDays?: number | null;
     };
   }): Promise<CallToolResult> => {
     const { key, ...rest } = patch;
@@ -111,6 +115,8 @@ export function makeUpdateProjectHandler(client: OrbotoClient) {
         failingTestPattern: updated.failingTestPattern ?? null,
         duplicateBlockThreshold: updated.duplicateBlockThreshold ?? null,
         testManagementEnabled: updated.testManagementEnabled ?? false,
+        wipLimit: updated.wipLimit ?? null,
+        wipAutoReturnDays: updated.wipAutoReturnDays ?? null,
         spec: updated.spec,
       },
     };
