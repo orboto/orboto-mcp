@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrbotoClient } from '../orboto-client.js';
+import { withMetrics } from '../with-metrics.js';
 import {
   makeListTicketSchedulesHandler,
   makeScheduleTicketSessionHandler,
@@ -98,6 +99,29 @@ describe('orboto_schedule_ticket_session', () => {
       attendeeUserIds: [],
       externalEmails: [],
     });
+  });
+});
+
+describe('orboto_schedule_ticket_session and the secret guard (ORB-3611)', () => {
+  it('a title, location or note the secret guard refuses comes back as the 422 with the refusal text', async () => {
+    const refusal = { error: 'Store the value in the credential vault and reference it as [[secret:KEY]] (ORB-2230); content carries the location of a credential, never its value.', errorKey: 'errors.content.secret_refused', findings: [{ class: 'labelled_value', line: 1, column: 15, preview: 'Xk…', length: 16, field: 'notes' }] };
+    const answers: unknown[] = [{ id: 'p1', key: 'ACME' }, { id: 't1', ticketKey: 'ACME-1' }];
+    const sent: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const instrument = url.toString().includes('/admin/mcp/instrument');
+      if (!instrument && init?.method === 'POST') sent.push(JSON.parse(init.body as string));
+      const json = instrument ? {} : answers.shift() ?? refusal;
+      const ok = instrument || json !== refusal;
+      return { ok, status: ok ? 200 : 422, statusText: '', headers: new Headers(), json: async () => json, text: async () => JSON.stringify(json) } as unknown as Response;
+    });
+    const out = await withMetrics(client, 'orboto_schedule_ticket_session', undefined, makeScheduleTicketSessionHandler(client))({
+      ticketKey: 'ACME-1', startsAt: '2026-06-10T09:00:00Z', endsAt: '2026-06-10T10:00:00Z', notes: 'vpn password: Xk9#mQ2vLp7rT4wZ',
+    });
+    expect(out.isError).toBe(true);
+    const text = (out.content[0] as { text: string }).text;
+    expect(text).toContain('orboto API error 422');
+    expect(text).toContain('Store the value in the credential vault');
+    expect(sent).toEqual([expect.objectContaining({ notes: 'vpn password: Xk9#mQ2vLp7rT4wZ' })]);
   });
 });
 
