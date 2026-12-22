@@ -270,6 +270,27 @@ describe('orboto_list_time_entries / edit / delete (ORB-1292)', () => {
     expect((booked.content[0] as { text: string }).text).not.toContain('No time booked');
   });
 
+  it('ORB-3624 - names the source of an automatic declaration when the API returns it, never an empty one', async () => {
+    const declared = { reason: 'Closed with its linked ticket in another project.', at: '2026-11-17T10:00:00.000Z', accountId: 'u1', accountEmail: 'bot@x.test', accountName: null, agentSession: null, status: 'Done', automatic: true, source: 'SRC-12' };
+    stub([
+      { json: PROJ },
+      { json: TICKET },
+      { json: { items: [], nextCursor: null } },
+      { json: { ticketId: 't1', minutes: { total: 0, lease: 0, timer: 0, manual: 0, unrecorded: 0 }, declaredNone: declared, usage: null, leases: [] } },
+    ]);
+    const res = await makeListTimeEntriesHandler(client)({ ticketKey: 'ACME-1' });
+    expect((res.content[0] as { text: string }).text).toContain('without time - "Closed with its linked ticket in another project." (source: SRC-12)');
+
+    stub([
+      { json: PROJ },
+      { json: TICKET },
+      { json: { items: [], nextCursor: null } },
+      { json: { ticketId: 't1', minutes: { total: 0, lease: 0, timer: 0, manual: 0, unrecorded: 0 }, declaredNone: { ...declared, source: null }, usage: null, leases: [] } },
+    ]);
+    const hidden = await makeListTimeEntriesHandler(client)({ ticketKey: 'ACME-1' });
+    expect((hidden.content[0] as { text: string }).text).not.toContain('(source:');
+  });
+
   it('edit PATCHes the entry by id with the new duration', async () => {
     const calls = stub([
       { json: PROJ },

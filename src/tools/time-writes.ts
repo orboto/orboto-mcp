@@ -72,11 +72,11 @@ export interface TicketAgentTime {
   }>;
 }
 
-/** ORB-3101 - the line naming a done-without-time declaration: who declared it, when and why; empty when there is none. */
+/** ORB-3101 - the line naming a done-without-time declaration: who declared it, when and why, and its source when the reader may read it (ORB-3624); empty when there is none. */
 export function declaredNoneLine(declared: DoneWithoutTime | null): string[] {
   if (!declared) return [];
   const who = declared.agentSession ?? declared.accountName ?? declared.accountEmail ?? 'an agent account';
-  return [`No time booked: ${who} moved it to ${declared.status ?? 'done'} on ${declared.at} without time - "${declared.reason}"`];
+  return [`No time booked: ${who} moved it to ${declared.status ?? 'done'} on ${declared.at} without time - "${declared.reason}"${declared.source ? ` (source: ${declared.source})` : ''}`];
 }
 
 /** ORB-3102 - the usage line of a ticket: "no usage reported" is not zero. */

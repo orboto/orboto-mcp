@@ -168,6 +168,25 @@ describe('ORB-2225 the Knowledge block of orboto_session_start', () => {
     expect(result.structuredContent).toMatchObject({ knowledge: { source: 'session', spaces: [{ spaceKey: 'ACME-S1', indexDocKey: 'ACME-D1', pages: 3 }] } });
   });
 
+  it('ORB-3624 - names the wiki emit rule of a space that reaches beyond its project in the structured summary', async () => {
+    const note = 'Wiki sources: accounts outside ACME read the linked space ACME-S1, so no closed ticket or merged pull request of ACME is filed there (space_wider_than_project).';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = new URL(url.toString());
+      const body = u.pathname === '/knowledge'
+        ? { source: 'session', spaces: [
+          { spaceKey: 'ACME-S1', spaceName: 'ACME', projectKey: 'ACME', pages: 3, sources: 1, openLintIssues: 0, indexDoc: { key: 'ACME-D1' }, emit: { broaderThanProject: true, skippedLast30Days: 2, note } },
+          { spaceKey: 'OPS', spaceName: 'Operations', projectKey: null, pages: 1, sources: 0, openLintIssues: 0, indexDoc: null, emit: null },
+        ], missing: [], text: `## Knowledge\n${note}` }
+        : u.pathname === '/agent-instructions' ? { instructions: 'x', rulesHash: 'fixture' } : {};
+      return { ok: true, status: 200, statusText: 'OK', json: async () => body, text: async () => '' } as unknown as Response;
+    });
+    const result = await makeSessionStartHandler(new RealClient({ baseUrl: 'https://orboto.example.com', apiKey: 'orb_x' }))({}, { sessionId: 'k2' });
+    expect(textOf(result)).toContain(note);
+    const spaces = (result.structuredContent as { knowledge: { spaces: Array<Record<string, unknown>> } }).knowledge.spaces;
+    expect(spaces[0]).toMatchObject({ emitNote: note, emitSkippedLast30Days: 2 });
+    expect('emitNote' in spaces[1]!).toBe(false);
+  });
+
   it('cuts a long block at a line and serves the rest through a handle', async () => {
     const text = ['## Knowledge', ...Array.from({ length: 200 }, (_, i) => `- ACME-D${i} Page ${i}`)].join('\n');
     const block = knowledgeLines(text);

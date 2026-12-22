@@ -268,7 +268,10 @@ export function projectFactsLines(text: string, owner: object = PROCESS_OWNER): 
 
 interface KnowledgeIndex {
   source: string;
-  spaces: Array<{ spaceKey: string | null; spaceName: string; projectKey: string | null; pages: number; sources: number; openLintIssues: number; indexDoc: { key: string | null } | null }>;
+  spaces: Array<{
+    spaceKey: string | null; spaceName: string; projectKey: string | null; pages: number; sources: number; openLintIssues: number; indexDoc: { key: string | null } | null;
+    emit?: { broaderThanProject: boolean; skippedLast30Days: number; note: string | null } | null;
+  }>;
   missing: Array<{ projectKey: string | null; reason: string; setupCommand: string | null }>;
   text: string;
 }
@@ -293,7 +296,10 @@ export function knowledgeLines(text: string, owner: object = PROCESS_OWNER): { l
 function knowledgeSummary(index: KnowledgeIndex, handle: string | undefined): Record<string, unknown> {
   return {
     source: index.source,
-    spaces: index.spaces.map((s) => ({ spaceKey: s.spaceKey ?? s.spaceName, projectKey: s.projectKey, indexDocKey: s.indexDoc?.key ?? null, pages: s.pages, sources: s.sources, openLintIssues: s.openLintIssues })),
+    spaces: index.spaces.map((s) => ({
+      spaceKey: s.spaceKey ?? s.spaceName, projectKey: s.projectKey, indexDocKey: s.indexDoc?.key ?? null, pages: s.pages, sources: s.sources, openLintIssues: s.openLintIssues,
+      ...(s.emit?.note ? { emitNote: s.emit.note, emitSkippedLast30Days: s.emit.skippedLast30Days } : {}),
+    })),
     missing: index.missing,
     ...(handle ? { handle } : {}),
   };
