@@ -36,7 +36,7 @@ const WARNINGS_CAP = 20;
 export const importStageToolConfig = {
   title: 'Stage import',
   description:
-    'Read an import source in the background. Adapters with resumableStaging (openproject-api) wait out the source\'s rate limit and resume. config: the source credentials, sealed on the server for at most 24 hours, never in a job, and used again by orboto_import_apply (no config needed there). Needs an API-key profile: an OAuth connection is refused (403). Follow with orboto_import_staging. admin:import.',
+    'Read an import source in the background. Adapters with resumableStaging (openproject-api) wait out the source\'s rate limit and resume. config: the source credentials, sealed on the server for at most 24 hours, never in a job, and used again by orboto_import_apply (no config needed there). For a file adapter, config.fileKey (jira-xml also attachmentZipFileKey) must come from POST /admin/import/stage-file of the same user within 24 hours; any other key fails the staging with errors.admin_import.staged_file_not_found. Needs an API-key profile: an OAuth connection is refused (403). Follow with orboto_import_staging. admin:import.',
   inputSchema: z.object({
     adapter: z.string().max(64),
     config: z.record(z.string(), z.unknown()),
