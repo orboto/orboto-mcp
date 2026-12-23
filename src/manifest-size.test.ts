@@ -391,6 +391,9 @@ afterEach(() => { vi.restoreAllMocks(); });
  * pattern of `orboto_update_project` are checked in the handler (refinements
  * the wire does not carry; the API bounds them too), full = 169,325 over HTTP
  * and 169,365 on the stdio build, 35 chars free; curated = 33,481.
+ * ORB-3626 gave `orboto_embedding_status` the output field `failed` (the count of
+ * entities the provider refused or that failed every retry; the list rides the
+ * text, the wire summary is unchanged): full = 169,336 over HTTP, 64 chars free.
  *
  * @see ORB-1805, ORB-1669, ORB-1910
  */

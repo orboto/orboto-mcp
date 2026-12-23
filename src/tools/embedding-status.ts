@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { OrbotoClient } from '../orboto-client.js';
+import type { EmbeddingFailuresMirror } from './embedding-failures-result.js';
 
 interface EmbeddingStatusResponse {
   configured: boolean;
@@ -30,6 +31,7 @@ interface EmbeddingStatusResponse {
     walletFunded: boolean | null;
     updatedAt: string;
   } | null;
+  failures?: EmbeddingFailuresMirror;
   lastEmbeddedAt: string | null;
   stalled: boolean;
   stalledMinutes: number | null;
@@ -39,7 +41,7 @@ interface EmbeddingStatusResponse {
 export const embeddingStatusToolConfig = {
   title: 'Embedding status',
   description:
-    'Operator diagnostic for AI search / embeddings. Returns the configured provider/model + vector dimensions, coverage (embedded vs total, and how many are PENDING - never-embedded / stale - per tickets / comments / docs and overall; a doc counts as embedded once its whole body is embedded in chunks, with the chunk progress as detail), the circuit-breaker state (tripped + reason + consecutive failures), and when the last embedding was written. Use this to diagnose why semantic search / duplicate detection / ask-docs are stale or empty - e.g. a tripped breaker, a stuck queue, or a provider that stopped responding. Deeper than orboto_ai_status (which only says whether embeddings are configured). Requires admin:ai:read - returns 403 for non-admin callers.',
+    'Operator diagnostic for AI search / embeddings. Returns the configured provider/model + vector dimensions, coverage (embedded vs total, and how many are PENDING - never-embedded / stale - per tickets / comments / docs and overall; a doc counts as embedded once its whole body is embedded in chunks, with the chunk progress as detail), the circuit-breaker state (tripped + reason + consecutive failures), the entities whose last embed attempt FAILED (the provider refused the input, or the retries ran out) with the reason, the input size and the provider answer, and when the last embedding was written. Use this to diagnose why semantic search / duplicate detection / ask-docs are stale or empty - e.g. a tripped breaker, a stuck queue, or a provider that stopped responding. Deeper than orboto_ai_status (which only says whether embeddings are configured). Requires admin:ai:read - returns 403 for non-admin callers.',
   inputSchema: z.object({}).shape,
   outputSchema: z.object({
     configured: z.boolean(),
@@ -56,6 +58,7 @@ export const embeddingStatusToolConfig = {
     docChunksStored: z.number().nullable(),
     breakerTripped: z.boolean(),
     breakerReason: z.string().nullable(),
+    failed: z.number(),
     billingGated: z.boolean(),
     billingGateReason: z.string().nullable(),
     allowanceRemainingMicrocents: z.number().nullable(),
@@ -105,13 +108,20 @@ export function makeEmbeddingStatusHandler(client: OrbotoClient) {
           `Included AI this month: ${eur(s.spend.allowanceConsumedMicrocents)} of ${eur(s.spend.allowanceGrantMicrocents)} EUR used${s.spend.allowanceRemainingMicrocents != null ? ` · ${eur(s.spend.allowanceRemainingMicrocents)} EUR left` : ''} · overage ${s.spend.overageMode ?? 'unknown'}`,
         );
       }
+      const failed = s.failures;
+      if (failed && failed.total > 0) {
+        lines.push(`Failed: ${failed.total} entities (${failed.inputRejected} input refused by the provider and not sent again until the text, the model or the AI settings change, or a backfill runs · ${failed.retriesExhausted} retries exhausted)`);
+        for (const f of failed.recent.slice(0, 5)) {
+          lines.push(`  ${f.entityType} ${f.entityId} - ${f.reason} · ${f.inputChars} chars (~${f.inputTokensEstimate} tokens) in ${f.inputs} inputs · ${f.detail.slice(0, 160)}`);
+        }
+      }
       lines.push(`Last embedded: ${s.lastEmbeddedAt ?? 'never'}`);
       if (s.stalled) {
         lines.push('');
         lines.push(
           `STALLED - ${o.pending} pending, breaker healthy, but nothing has embedded for ${s.stalledMinutes} min. The provider is likely failing transiently (e.g. Ollama down / model unloaded); those errors don't trip the breaker. Check the embedding provider, then re-run the backfill.`,
         );
-      } else if (o.pending > 0 && !s.breaker.tripped) {
+      } else if (o.pending - (s.failures?.pendingParked ?? 0) > 0 && !s.breaker.tripped) {
         lines.push('');
         lines.push(
           `${o.pending} pending with a healthy breaker - trigger a backfill from Admin → AI Settings, or check the embedding worker / provider throughput if the count isn't draining.`,
@@ -135,6 +145,7 @@ export function makeEmbeddingStatusHandler(client: OrbotoClient) {
         docChunksStored: s.coverage.doc.chunks?.stored ?? null,
         breakerTripped: s.breaker.tripped,
         breakerReason: s.breaker.lastTrippedReason,
+        failed: s.failures?.total ?? 0,
         billingGated: s.billingGate?.gated ?? false,
         billingGateReason: s.billingGate?.reason ?? null,
         allowanceRemainingMicrocents: s.spend?.allowanceRemainingMicrocents ?? null,

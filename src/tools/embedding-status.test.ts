@@ -91,6 +91,44 @@ describe('tools/embedding-status', () => {
     expect(text).toContain('3.50 of 4.00 EUR used');
   });
 
+  it('lists the failed entities and keeps a refused input out of the pending hint (ORB-3626)', async () => {
+    mockFetch({
+      ...BASE_STATUS,
+      failures: {
+        total: 2, inputRejected: 1, retriesExhausted: 1, pendingParked: 2,
+        recent: [
+          { entityType: 'comment', entityId: 'c1', reason: 'input_rejected', detail: "This model's maximum context length is 32768 tokens.", model: 'm', attempts: 1, inputs: 1, inputChars: 41_000, inputTokensEstimate: 11_389, failedAt: '2026-12-23T07:00:00.000Z' },
+          { entityType: 'ticket', entityId: 't1', reason: 'retries_exhausted', detail: 'embeddings 400: upstream', model: 'm', attempts: 6, inputs: 2, inputChars: 9_000, inputTokensEstimate: 2_500, failedAt: '2026-12-23T06:00:00.000Z' },
+        ],
+      },
+    });
+    const result = await makeEmbeddingStatusHandler(client)();
+    expect(result.structuredContent).toMatchObject({ failed: 2 });
+    const text = (result.content[0] as { text: string }).text;
+    expect(text).toContain('Failed: 2 entities (1 input refused by the provider');
+    expect(text).toContain('comment c1 - input_rejected · 41000 chars (~11389 tokens) in 1 inputs');
+    expect(text).not.toContain('pending with a healthy breaker');
+  });
+
+  it('a failure row of an entity that is not pending work does not hide the pending hint', async () => {
+    mockFetch({
+      ...BASE_STATUS,
+      failures: {
+        total: 2, inputRejected: 1, retriesExhausted: 1, pendingParked: 0,
+        recent: [{ entityType: 'comment', entityId: 'c1', reason: 'input_rejected', detail: 'x', model: 'm', attempts: 1, inputs: 1, inputChars: 10, inputTokensEstimate: 3, failedAt: '2026-12-23T07:00:00.000Z' }],
+      },
+    });
+    const result = await makeEmbeddingStatusHandler(client)();
+    expect((result.content[0] as { text: string }).text).toContain('2 pending with a healthy breaker');
+  });
+
+  it('an older api without failures reports none', async () => {
+    mockFetch(BASE_STATUS);
+    const result = await makeEmbeddingStatusHandler(client)();
+    expect(result.structuredContent).toMatchObject({ failed: 0 });
+    expect((result.content[0] as { text: string }).text).not.toContain('Failed:');
+  });
+
   it('tolerates an older api without the billingGate field', async () => {
     const { billingGate: _omitted, ...legacy } = BASE_STATUS;
     mockFetch(legacy);
